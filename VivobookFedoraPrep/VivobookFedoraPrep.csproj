@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>VivobookFedoraPrep</AssemblyName>
+    <RootNamespace>VivobookFedoraPrep</RootNamespace>
+    <Title>Vivobook S 15 Fedora Silverblue 45 Prep Tool</Title>
+    <Version>1.0.0</Version>
+    <Company>Community Tool</Company>
+    <Description>Windows 11 ARM64 dual-boot preparation utility for ASUS Vivobook S 15 (S5507QAD) + Fedora Silverblue 45</Description>
+    <RuntimeIdentifier>win-arm64</RuntimeIdentifier>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="9.0.0" />
+  </ItemGroup>
+
+</Project>

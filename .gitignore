@@ -1,0 +1,24 @@
+# Large downloads & non-redistributable vendor firmware
+iso/
+*.iso
+bsp/
+SOCPackage_*.exe
+firmware-backup/
+*.mbn
+*.elf
+*.bin
+*.fw
+
+# Build outputs & IDE files
+dist/
+dist-updated/
+VivobookFedoraPrep/bin/
+VivobookFedoraPrep/obj/
+*.pdb
+*.user
+*.suo
+.vs/
+
+# Temporary / generated outputs
+selftest-result.json
+vivobook-fedora-bundle/
