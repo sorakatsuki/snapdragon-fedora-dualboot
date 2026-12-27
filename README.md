@@ -46,6 +46,23 @@ Auto-detects the local laptop or lets you target any model manually. *(Profiles 
 | `MANUAL-STEPS-CHEATSHEET.md` | Quick reference for UEFI, USB boot, and recovery |
 | `CREDITS.md` | Full attribution for upstream projects and contributors |
 
+## System Requirements (Windows 11 WPF GUI Tool)
+
+- **OS & Architecture:** Windows 11 ARM64 (`win-arm64`)
+- **Runtime (to run `SnapdragonFedoraPrep.exe`):** `.NET 9 Desktop Runtime (ARM64)` (`Microsoft.WindowsDesktop.App 9.x`)
+- **SDK (to build from source):** `.NET 9 SDK`
+- **Privileges:**
+  - *Standard user* is sufficient for read-only hardware/disk audit, ISO download & SHA-256 verification, Kickstart generation, and bundle export.
+  - *Administrator (UAC)* is required only for Secure Boot status checks, guarded `C:` partition shrinking, and the 1-click UEFI reboot shortcut (`shutdown /r /fw /t 0`).
+- **Optional dependencies:**
+  - **WSL2 (ARM64 distro, e.g. Ubuntu) + `podman`:** Needed only for automated ISO remastering (`lorax`/`mkksiso`) and optional `S5507QAD` Silverblue OCI pre-bake (`~60 GB` free inside WSL2 if compiling `kernel-vivobook`).
+  - **`winget`:** Needed only for 1-click installation of Fedora Media Writer (manual flashing works too).
+- **Storage, USB & Network:**
+  - `80 GB+` unallocated space for Fedora (`120–150 GB` recommended if compiling `kernel-vivobook` locally on `S5507QAD`)
+  - `~3–6 GB` free on Windows for the base Fedora ISO and remastered Auto-ISO
+  - `8 GB+` USB flash drive (`16 GB+` if embedding or pairing a pre-baked OCI archive on an `OEMDRV` partition)
+  - Internet connection for downloading Fedora ISOs, optional ASUS BSP 1.367 (`~170 MB`), and container packages
+
 ## Building from Source
 
 ```powershell
