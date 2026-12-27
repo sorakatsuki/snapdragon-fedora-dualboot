@@ -1,70 +1,57 @@
-# ASUS Vivobook S 15 (S5507QAD) — Fedora Silverblue 45 Dual-Boot Kit
+# Snapdragon WoA — Fedora 45 Auto-Installer (Omarchy-Style)
 
-Complete automation scripts, native Windows 11 ARM64 GUI tool, verified installer ISO, and step-by-step instructions for dual-booting **Fedora Silverblue 45 (`aarch64`)** alongside Windows 11 Pro on the **ASUS Vivobook S 15 `S5507QAD`** (Snapdragon X Elite `X1E78100`, 32 GB RAM) using [`BurninChrome/vivobook-s15-fedora`](https://github.com/BurninChrome/vivobook-s15-fedora).
+Windows 11 ARM64 WPF GUI tool, Kickstart generator, WSL2 `mkksiso` ISO remastering pipeline, and universal Linux setup scripts for dual-booting **Fedora 45 (`aarch64`, Silverblue or Workstation)** alongside Windows 11 on **24 Snapdragon Windows-on-ARM laptop profiles** — including full hardware bring-up for the **ASUS Vivobook S 15 (`S5507QAD`)** via [`BurninChrome/vivobook-s15-fedora`](https://github.com/BurninChrome/vivobook-s15-fedora).
+
+## Supported Snapdragon Laptops (24 Profiles)
+
+Auto-detects the local laptop or lets you target any model manually:
+
+- **ASUS:** Vivobook S 15 (`S5507QAD`/`S5507QA` X1E — full custom OCI + EC/s2idle + Howdy), Vivobook S 15 (`X1P-42-100` Purwa), Zenbook A14 (`UX3407QA`/`UX3407RA`), Zenbook A16 (`UX3607OA`)
+- **Lenovo:** ThinkPad T14s Gen 6 (**Tier 1**), ThinkPad T14s Gen 7, Yoga Slim 7x (**Tier 1**), ThinkBook 16 Gen 7 QOY, ThinkPad X13s Gen 1 (`8cx Gen 3`, **Tier 1**)
+- **Dell:** XPS 13 9345 (**Tier 1**), Inspiron 14 Plus 7441, Latitude 7455
+- **Microsoft Surface:** Surface Laptop 7 (13.8" & 15"), Surface Pro (11th Edition), Windows Dev Kit 2023 (`8cx Gen 3`)
+- **HP:** EliteBook Ultra G1q, OmniBook X 14, EliteBook 6 G1q, OmniBook 5
+- **Acer:** Swift 14 AI (`SF14-11`), Swift Go 14 AI (`SFG14-01`)
+- **Samsung:** Galaxy Book4 Edge (14" & 16")
+- **Generic Fallback:** Any Snapdragon X / 8cx laptop via Fedora 45 Stubble CHID-to-DTB auto-selection
+
+## Omarchy-Style Automation Features
+
+- **Single-form Kickstart generator (`snapdragon-auto.ks`):** Name, username, locally SHA-512 hashed password (`$6$`, pure C# verified byte-for-byte against `openssl passwd -6`), hostname, timezone, keyboard, optional Wi-Fi SSID/PSK, LUKS2 encryption, and Safe Confirm vs. Full Unattended free-space dual-boot (**never emits `clearpart`** — Windows `C:`, EFI, Recovery, and OEM partitions stay intact).
+- **Automated ISO remastering via WSL2 (`scripts/build-omarchy-iso-wsl.sh`):** Uses Fedora's official `lorax`/`mkksiso` inside a throwaway `fedora:45` container to bake Kickstart + device-specific GRUB kernel args (`clk_ignore_unused systemd.tpm2_wait=0`, plus `efi=noruntime arm64.nopauth` on `8cx Gen 3`) directly into `iso/Fedora-45-<device>-Auto.iso` — eliminating manual GRUB `e` editing.
+- **Optional Vivobook S 15 S5507QAD OCI Pre-Bake:** Compiles `kernel-vivobook` + builds the Silverblue 45 OCI image inside WSL2 *before* rebooting so Boot #1 has complete hardware working (automatically splits >3.8 GB archives into `oemdrv-payload/` for an `OEMDRV` USB partition).
+- **1-Click UEFI Reboot Shortcut:** Guarded `shutdown /r /fw /t 0` button to jump straight into UEFI settings to disable Secure Boot.
+- **Universal Linux scripts:** `02-snapdragon-fedora-setup.sh` auto-detects the laptop and routes `S5507QAD`/`S5507QA` (X1E) to `02-fedora-silverblue-setup.sh` and all other models to `scmi-cpufreq` + persistent kernel args + `qcom-firmware-extract`.
 
 ## Contents
 
 | Path | Description |
 |---|---|
-| `dist\VivobookFedoraPrep.exe` | **Windows 11 ARM64 GUI tool** — system audit, variable storage slider + guarded `C:` shrink, ISO download/SHA-256 verify, Fedora Media Writer launcher, firmware/BSP staging, tailored Linux bundle export, and interactive BIOS/GRUB checklist |
-| `iso\Fedora-Silverblue-Installer-45-1.4.aarch64.iso` | Official Fedora Silverblue 45 `aarch64` installer ISO (SHA-256 verified) |
-| `scripts\01-windows-preflight-and-prep.ps1` | Standalone PowerShell CLI equivalent of the GUI tool |
-| `scripts\02-fedora-silverblue-setup.sh` | Idempotent Fedora Silverblue 45 post-install script (`--full` default, `--ec yes`, `--howdy yes`, `--wifi yes`, `--stage1-fast` option) |
-| `scripts\03-verify-hardware.sh` | Post-reboot hardware verification (`bootc`, cmdline, modules, battery, audio, cameras, GPU, Wi-Fi, UEFI entries) |
-| `MANUAL-STEPS-CHEATSHEET.md` | Exact keystrokes for BIOS (`F2`), USB boot (`ESC`), GRUB (`e`), Anaconda, and rollback |
-| `VivobookFedoraPrep\` | Source code for the `.NET 9` WPF ARM64 GUI application |
-| `CREDITS.md` | Full attribution for upstream projects and Snapdragon X Elite Linux contributors |
+| `VivobookFedoraPrep\` | Source code for the `.NET 9` WPF ARM64 6-step GUI app |
+| `scripts\build-omarchy-iso-wsl.sh` | WSL2 ARM64 `lorax`/`mkksiso` ISO remastering + optional Vivobook OCI pre-bake |
+| `scripts\01-windows-preflight-and-prep.ps1` | Standalone PowerShell CLI pre-flight & prep helper |
+| `scripts\02-snapdragon-fedora-setup.sh` | Universal post-install setup script for all Snapdragon X / 8cx laptops |
+| `scripts\02-fedora-silverblue-setup.sh` | Dedicated `S5507QAD` Silverblue 45 + `BurninChrome/vivobook-s15-fedora` setup |
+| `scripts\03-verify-hardware.sh` | Universal post-reboot hardware verification |
+| `MANUAL-STEPS-CHEATSHEET.md` | Quick reference for UEFI, USB boot, and recovery |
+| `CREDITS.md` | Full attribution for upstream projects and contributors |
 
 ## Building from Source
 
-The compiled binary (`dist\`), downloaded Fedora ISO (`iso\`), vendor firmware (`firmware-backup\`), and ASUS BSP (`bsp\`) are excluded from git. To build the native Windows 11 ARM64 single-file executable (requires .NET 9 SDK):
-
 ```powershell
 dotnet publish VivobookFedoraPrep\VivobookFedoraPrep.csproj -c Release -r win-arm64 --self-contained false -p:PublishSingleFile=true -o dist
-```
-
-Then run `dist\VivobookFedoraPrep.exe` (or `dist\VivobookFedoraPrep.exe --self-test` for a headless JSON self-check).
-
-## Quick Start
-
-1. Double-click **`dist\VivobookFedoraPrep.exe`** on Windows 11.
-2. Walk through the 5 tabs:
-   - **System Audit** — confirms model, BIOS, BitLocker, Fast Startup, Disk 0 layout, and USB drives.
-   - **Storage & Features** — choose Fedora disk size (`80 GB` min, `120–150 GB` recommended) and optionally run guarded `C:` shrink.
-   - **ISO & USB Media** — confirms the SHA-256 verified Fedora Silverblue 45 ISO and launches **Fedora Media Writer**.
-   - **Firmware & Bundle** — stages local DriverStore firmware / optional ASUS BSP 1.367 (`~170 MB`), and exports your pre-configured Linux transfer bundle.
-   - **BIOS & Checklist** — step-by-step manual handoff with one-click Copy buttons.
-3. Follow [`MANUAL-STEPS-CHEATSHEET.md`](MANUAL-STEPS-CHEATSHEET.md) to boot USB, install Fedora Silverblue 45, and run `bash 02-fedora-silverblue-setup.sh`.
-
-## CLI Usage
-
-```powershell
-# Safe read-only audit on Windows
-.\scripts\01-windows-preflight-and-prep.ps1 -CheckOnly
-
-# Export bundle to a USB drive or folder
-.\scripts\01-windows-preflight-and-prep.ps1 -StageFirmware -ExportBundle "E:\vivobook-bundle"
-```
-
-```bash
-# On Fedora Silverblue 45 after first boot (full hardware + EC/s2idle + Howdy + Wi-Fi watchdog)
-bash 02-fedora-silverblue-setup.sh
-
-# Or fast ~15 min Stage 1 first (stock kernel + audio/GPU/battery/Wi-Fi/BT)
-bash 02-fedora-silverblue-setup.sh --stage1-fast
-
-# Verify hardware after reboot
-bash 03-verify-hardware.sh
+dist\VivobookFedoraPrep.exe --self-test
 ```
 
 ## Credits & Acknowledgements
 
-This tool is built on top of the open-source Snapdragon X Elite Linux ecosystem — see [CREDITS.md](CREDITS.md) for the complete list of authors, links, and licenses. Special thanks to:
+See [CREDITS.md](CREDITS.md) for the complete list of authors, links, and licenses. Built on the work of:
 
-- **[BurninChrome/vivobook-s15-fedora](https://github.com/BurninChrome/vivobook-s15-fedora)** — Silverblue 45 `bootc` image, DT overlays, `kernel-vivobook` patches, EC/s2idle notes, Howdy, Wi-Fi watchdog, and self-test tooling.
-- **Fedora Project / Snapdragon WoA** — [Snapdragon WoA Laptop Install Guide](https://fedoraproject.org/wiki/Snapdragon_WoA_Laptop_Install), Fedora `releases.json` feed, Stubble `.dtbauto` boot, and [Fedora Media Writer](https://github.com/FedoraQt/MediaWriter).
-- **The `#aarch64-laptops` & Snapdragon X Elite Linux community** — including `bingo1991`, `HurlyDesousa`, `Ramshouriesh R`, `Anvesh Jain P`, `Alexandru Marc Serdeliuc`, `Icecream95`, `Jens Glathe`, `Nicolas Derumigny`, `Aleksandrs Vinarskis`, `Elliot Huang`, `boltgolt`, and `starfish`.
+- **[BurninChrome/vivobook-s15-fedora](https://github.com/BurninChrome/vivobook-s15-fedora)** — Silverblue 45 `bootc` image, DT overlays, `kernel-vivobook`, EC/s2idle, Howdy, Wi-Fi watchdog, and self-test tooling.
+- **[Omarchy Linux](https://omarchy.org)** — Inspiration for the single-form configuration and `cidata`/Kickstart unattended install experience.
+- **Fedora Project / Snapdragon WoA** — [Snapdragon WoA Laptop Install Guide](https://fedoraproject.org/wiki/Snapdragon_WoA_Laptop_Install), Fedora `releases.json` feed, Stubble `.dtbauto` boot, `lorax`/`mkksiso`, Anaconda Kickstart, and [Fedora Media Writer](https://github.com/FedoraQt/MediaWriter).
+- **`qcom-firmware-extract` & the `#aarch64-laptops` community** — Including `bingo1991`, `HurlyDesousa`, Ramshouriesh R, Anvesh Jain P, Alexandru Marc Serdeliuc, `Icecream95`, Jens Glathe, Nicolas Derumigny, Aleksandrs Vinarskis, Elliot Huang, `boltgolt`, and `starfish`.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Unofficial community tool; no ASUS, Qualcomm, or Fedora binaries are redistributed.
+MIT — see [LICENSE](LICENSE). Unofficial community tool; no ASUS, Qualcomm, Microsoft, or Fedora binaries are redistributed.

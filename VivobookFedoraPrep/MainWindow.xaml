@@ -1,8 +1,8 @@
 <Window x:Class="VivobookFedoraPrep.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Vivobook S 15 — Fedora Silverblue 45 Dual-Boot Prep"
-        Width="1120" Height="760" MinWidth="960" MinHeight="640"
+        Title="Snapdragon WoA — Fedora 45 Auto-Installer"
+        Width="1160" Height="800" MinWidth="980" MinHeight="660"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BgCanvas}"
         Foreground="{StaticResource TextPrimary}"
@@ -10,7 +10,7 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="265"/>
+            <ColumnDefinition Width="275"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
@@ -22,26 +22,28 @@
         <Border Grid.Column="0" Grid.RowSpan="2" Background="{StaticResource BgSidebar}"
                 BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,1,0" Padding="16,20">
             <DockPanel LastChildFill="False">
-                <StackPanel DockPanel.Dock="Top" Margin="4,0,4,22">
-                    <TextBlock Text="VIVOBOOK S 15" FontSize="11" FontWeight="SemiBold"
+                <StackPanel DockPanel.Dock="Top" Margin="4,0,4,20">
+                    <TextBlock Text="SNAPDRAGON WOA" FontSize="11" FontWeight="SemiBold"
                                Foreground="{StaticResource AccentBrush}" Margin="0,0,0,2"/>
-                    <TextBlock Text="Fedora Silverblue 45" FontSize="19" FontWeight="SemiBold"
+                    <TextBlock Text="Fedora 45 Auto-Installer" FontSize="18.5" FontWeight="SemiBold"
                                Foreground="{StaticResource TextPrimary}"/>
-                    <TextBlock Text="Snapdragon X Elite (S5507QAD)" FontSize="12"
-                               Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                    <TextBlock x:Name="SidebarDeviceText" Text="Detecting device..." FontSize="11.5"
+                               Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Top">
                     <RadioButton x:Name="NavAudit" Style="{StaticResource NavItemStyle}" IsChecked="True"
-                                 Content="1.  System &amp; Hardware Audit" Checked="Nav_Checked" Tag="0"/>
+                                 Content="1.  System &amp; Target Device" Checked="Nav_Checked" Tag="0"/>
                     <RadioButton x:Name="NavStorage" Style="{StaticResource NavItemStyle}"
-                                 Content="2.  Storage &amp; Features" Checked="Nav_Checked" Tag="1"/>
+                                 Content="2.  Storage &amp; Profile" Checked="Nav_Checked" Tag="1"/>
+                    <RadioButton x:Name="NavAutoConfig" Style="{StaticResource NavItemStyle}"
+                                 Content="3.  Auto-Install Config" Checked="Nav_Checked" Tag="2"/>
                     <RadioButton x:Name="NavIso" Style="{StaticResource NavItemStyle}"
-                                 Content="3.  ISO &amp; USB Media" Checked="Nav_Checked" Tag="2"/>
+                                 Content="4.  ISO &amp; Auto-ISO Builder" Checked="Nav_Checked" Tag="3"/>
                     <RadioButton x:Name="NavBundle" Style="{StaticResource NavItemStyle}"
-                                 Content="4.  Firmware &amp; Bundle" Checked="Nav_Checked" Tag="3"/>
+                                 Content="5.  Firmware &amp; Bundle" Checked="Nav_Checked" Tag="4"/>
                     <RadioButton x:Name="NavChecklist" Style="{StaticResource NavItemStyle}"
-                                 Content="5.  BIOS &amp; Handoff" Checked="Nav_Checked" Tag="4"/>
+                                 Content="6.  BIOS &amp; Launch" Checked="Nav_Checked" Tag="5"/>
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
@@ -66,17 +68,42 @@
         <!-- Main Content Area -->
         <ScrollViewer Grid.Column="1" Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="28,22,28,16">
             <Grid>
-                <!-- STEP 1: SYSTEM AUDIT -->
+                <!-- STEP 1: SYSTEM AUDIT & TARGET DEVICE -->
                 <StackPanel x:Name="PanelAudit" Visibility="Visible">
-                    <DockPanel Margin="0,0,0,16">
+                    <DockPanel Margin="0,0,0,14">
                         <StackPanel DockPanel.Dock="Left">
-                            <TextBlock Text="System &amp; Hardware Audit" FontSize="22" FontWeight="SemiBold"/>
-                            <TextBlock Text="Read-only pre-flight inspection of this laptop before dual-booting."
+                            <TextBlock Text="System Audit &amp; Target Snapdragon Device" FontSize="22" FontWeight="SemiBold"/>
+                            <TextBlock Text="Auto-detects this laptop or lets you build an automated Fedora 45 installer for any Snapdragon WoA laptop."
                                        FontSize="13" Foreground="{StaticResource TextSecondary}" Margin="0,3,0,0"/>
                         </StackPanel>
                         <Button DockPanel.Dock="Right" Content="Refresh Scan" Style="{StaticResource SecondaryButton}"
                                 VerticalAlignment="Center" Click="BtnRefreshAudit_Click"/>
                     </DockPanel>
+
+                    <Border Style="{StaticResource CardBorder}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <TextBlock Text="TARGET SNAPDRAGON LAPTOP PROFILE (24 PROFILES)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtDetectedTag" Text="" FontSize="11.5" FontWeight="SemiBold"
+                                           Foreground="{StaticResource SuccessBrush}" HorizontalAlignment="Right"/>
+                            </DockPanel>
+                            <ComboBox x:Name="CmbDevice" SelectionChanged="CmbDevice_SelectionChanged"
+                                      FontSize="13.5" Padding="10,7" Margin="0,0,0,10"
+                                      DisplayMemberPath="DropdownLabel"/>
+                            <WrapPanel Margin="0,0,0,8">
+                                <Border Background="#172838" CornerRadius="4" Padding="8,4" Margin="0,0,8,4">
+                                    <TextBlock x:Name="TxtDeviceTier" Text="Tier: ..." FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"/>
+                                </Border>
+                                <Border Background="{StaticResource BgInput}" CornerRadius="4" Padding="8,4" Margin="0,0,8,4">
+                                    <TextBlock x:Name="TxtDeviceKeys" Text="BIOS / Boot: ..." FontSize="11.5" Foreground="{StaticResource TextSecondary}"/>
+                                </Border>
+                                <Border Background="{StaticResource BgInput}" CornerRadius="4" Padding="8,4" Margin="0,0,0,4">
+                                    <TextBlock x:Name="TxtDeviceKargs" Text="kargs: ..." FontSize="11.5" FontFamily="Cascadia Mono, Consolas" Foreground="#8BE9FD"/>
+                                </Border>
+                            </WrapPanel>
+                            <TextBlock x:Name="TxtDeviceNotes" TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource TextSecondary}"/>
+                        </StackPanel>
+                    </Border>
 
                     <Border Style="{StaticResource CardBorder}">
                         <Grid>
@@ -85,7 +112,7 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                                <TextBlock Text="HARDWARE PROFILE" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
+                                <TextBlock Text="LOCAL HOST HARDWARE" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
                                 <TextBlock x:Name="TxtModel" Text="Model: ..." FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4"/>
                                 <TextBlock x:Name="TxtCpu" Text="CPU: ..." FontSize="13" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
                                 <TextBlock x:Name="TxtRamBios" Text="RAM / BIOS: ..." FontSize="13" Foreground="{StaticResource TextSecondary}"/>
@@ -137,11 +164,21 @@
                     </Border>
                 </StackPanel>
 
-                <!-- STEP 2: STORAGE & FEATURES -->
+                <!-- STEP 2: STORAGE & PROFILE -->
                 <StackPanel x:Name="PanelStorage" Visibility="Collapsed">
-                    <TextBlock Text="Storage Allocation &amp; Hardware Features" FontSize="22" FontWeight="SemiBold"/>
-                    <TextBlock Text="Configure Fedora Silverblue 45 space (variable) and vivobook-s15-fedora hardware options."
+                    <TextBlock Text="Storage Allocation &amp; Fedora Edition Profile" FontSize="22" FontWeight="SemiBold"/>
+                    <TextBlock Text="Choose Fedora 45 edition, variable dual-boot space, and device-specific hardware options."
                                FontSize="13" Foreground="{StaticResource TextSecondary}" Margin="0,3,0,16"/>
+
+                    <Border Style="{StaticResource CardBorder}">
+                        <StackPanel>
+                            <TextBlock Text="FEDORA 45 EDITION (AARCH64)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
+                            <RadioButton x:Name="RbSilverblue" GroupName="Edition" Style="{StaticResource OptionRadio}" IsChecked="True"
+                                         Checked="Edition_Changed" Content="Fedora Silverblue 45 (Atomic / bootc rollback — recommended for S5507QAD OCI pre-bake)"/>
+                            <RadioButton x:Name="RbWorkstation" GroupName="Edition" Style="{StaticResource OptionRadio}"
+                                         Checked="Edition_Changed" Content="Fedora Workstation 45 (Classic mutable dnf — simplest for qcom-firmware-extract on Tier 2 laptops)"/>
+                        </StackPanel>
+                    </Border>
 
                     <Border Style="{StaticResource CardBorder}">
                         <StackPanel>
@@ -153,13 +190,12 @@
                             <Slider x:Name="SliderFedoraGB" Minimum="80" Maximum="150" Value="150" TickFrequency="10"
                                     IsSnapToTickEnabled="True" ValueChanged="SliderFedoraGB_ValueChanged" Margin="0,6,0,8"/>
                             <DockPanel Margin="0,0,0,10">
-                                <TextBlock Text="Min: 80 GB (Stage 1 / external RPMs)" FontSize="12" Foreground="{StaticResource TextMuted}"/>
+                                <TextBlock Text="Min: 80 GB (standard / pre-baked)" FontSize="12" Foreground="{StaticResource TextMuted}"/>
                                 <TextBlock x:Name="TxtMaxSafeLabel" Text="Max safe shrink: ..." FontSize="12"
                                            Foreground="{StaticResource TextSecondary}" HorizontalAlignment="Right"/>
                             </DockPanel>
-                            <TextBlock x:Name="TxtSizeRecommendation" TextWrapping="Wrap" FontSize="12.5"
-                                       Foreground="{StaticResource TextSecondary}" Margin="0,0,0,12"
-                                       Text="Recommended 120–150 GB for compiling kernel-vivobook (~60 GB scratch) + local Silverblue bootc image (~15 GB) + daily room."/>
+                            <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,12"
+                                       Text="Recommended 120–150 GB if compiling kernel-vivobook locally on Fedora (~60 GB scratch). 80 GB+ is plenty when using stock/Tier 1 or a pre-baked OCI archive."/>
 
                             <Border Background="{StaticResource BgInput}" CornerRadius="6" Padding="12" Margin="0,0,0,12">
                                 <StackPanel>
@@ -177,20 +213,14 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource CardBorder}">
+                    <!-- Vivobook S5507QAD Specific Options -->
+                    <Border x:Name="CardVivobookOptions" Style="{StaticResource CardBorder}">
                         <StackPanel>
-                            <DockPanel Margin="0,0,0,10">
-                                <TextBlock Text="TARGET HARDWARE PROFILE" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
-                                <Border Background="#172838" CornerRadius="4" Padding="8,3" HorizontalAlignment="Right">
-                                    <TextBlock Text="Fedora Silverblue 45 (aarch64)" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"/>
-                                </Border>
-                            </DockPanel>
-
-                            <TextBlock Text="Build Mode:" FontSize="13" FontWeight="SemiBold" Margin="0,2,0,4"/>
+                            <TextBlock Text="ASUS VIVOBOOK S 15 (S5507QAD) HARDWARE OPTIONS" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
                             <RadioButton x:Name="RbFullBuild" GroupName="BuildMode" Style="{StaticResource OptionRadio}" IsChecked="True"
-                                         Content="Full Complete Hardware — compile kernel-vivobook (cameras, IR, Fn keys, video decode, EC/s2idle; several hours)"/>
+                                         Content="Full Complete Hardware — kernel-vivobook (cameras, IR, Fn keys, video decode, EC/s2idle)"/>
                             <RadioButton x:Name="RbStage1" GroupName="BuildMode" Style="{StaticResource OptionRadio}"
-                                         Content="Stage 1 Fast First — stock kernel + overlays + firmware (~15 min; GPU, battery, audio, mics, Wi-Fi, BT; upgrade later)"/>
+                                         Content="Stage 1 Fast First — stock kernel + overlays + firmware (GPU, battery, audio, mics, Wi-Fi, BT)"/>
 
                             <Separator Background="{StaticResource BorderSubtle}" Margin="0,10"/>
 
@@ -207,17 +237,105 @@
                                       Content="Wi-Fi 7 (ath12k) Power-Save Off + Stall Watchdog (--wifi yes)"/>
                         </StackPanel>
                     </Border>
+
+                    <!-- Generic Snapdragon Note Card -->
+                    <Border x:Name="CardGenericSnapdragonInfo" Style="{StaticResource InfoCallout}" Visibility="Collapsed">
+                        <TextBlock x:Name="TxtGenericProfileNote" TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource TextPrimary}"/>
+                    </Border>
                 </StackPanel>
 
-                <!-- STEP 3: ISO & USB -->
+                <!-- STEP 3: OMARCHY AUTO-INSTALL CONFIG -->
+                <StackPanel x:Name="PanelAutoConfig" Visibility="Collapsed">
+                    <TextBlock Text="Omarchy-Style Automated Install Config" FontSize="22" FontWeight="SemiBold"/>
+                    <TextBlock Text="Answer setup questions once here. Passwords are hashed locally with SHA-512 ($6$) into a Fedora Kickstart file."
+                               FontSize="13" Foreground="{StaticResource TextSecondary}" Margin="0,3,0,16"/>
+
+                    <Border Style="{StaticResource CardBorder}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="USER &amp; IDENTITY" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
+                                <TextBlock Text="Full Name" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3"/>
+                                <TextBox x:Name="TxtFullName" Text="Fedora User" Background="{StaticResource BgInput}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}" Padding="8,6" Margin="0,0,0,8"/>
+                                <TextBlock Text="Username" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3"/>
+                                <TextBox x:Name="TxtUsername" Text="user" Background="{StaticResource BgInput}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}" Padding="8,6" Margin="0,0,0,8"/>
+                                <TextBlock Text="Login / sudo Password (hashed via SHA-512 $6$)" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3"/>
+                                <PasswordBox x:Name="PwdUser" Background="{StaticResource BgInput}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}" Padding="8,6"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                <TextBlock Text="SYSTEM &amp; LOCALE" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
+                                <TextBlock Text="Hostname" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3"/>
+                                <TextBox x:Name="TxtHostname" Text="snapdragon-fedora" Background="{StaticResource BgInput}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}" Padding="8,6" Margin="0,0,0,8"/>
+                                <TextBlock Text="Timezone (IANA)" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3"/>
+                                <TextBox x:Name="TxtTimezone" Text="America/Los_Angeles" Background="{StaticResource BgInput}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}" Padding="8,6" Margin="0,0,0,8"/>
+                                <TextBlock Text="Keyboard Layout" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3"/>
+                                <TextBox x:Name="TxtKeyboard" Text="us" Background="{StaticResource BgInput}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}" Padding="8,6"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Border Style="{StaticResource CardBorder}">
+                        <StackPanel>
+                            <TextBlock Text="DUAL-BOOT DISK MODE &amp; ENCRYPTION (LUKS2)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
+                            <RadioButton x:Name="RbDiskSafe" GroupName="DiskMode" Style="{StaticResource OptionRadio}" IsChecked="True"
+                                         Content="Safe Confirm Disk — auto-fills everything else, pauses in Anaconda so you verify target free space"/>
+                            <RadioButton x:Name="RbDiskAuto" GroupName="DiskMode" Style="{StaticResource OptionRadio}"
+                                         Content="Full Unattended Free-Space — zero-touch dual-boot using unallocated space + existing Windows EFI (--noformat)"/>
+                            <TextBlock Text="Safety guarantee: Kickstart NEVER emits 'clearpart' — Windows C:, EFI, Recovery, and OEM partitions are preserved."
+                                       FontSize="12" Foreground="{StaticResource SuccessBrush}" Margin="0,4,0,10"/>
+
+                            <CheckBox x:Name="ChkLuks" IsChecked="True" Content="Enable LUKS2 disk encryption (prompts for passphrase at boot; Qualcomm TPM2 has no Linux driver yet)"/>
+                            <TextBlock Text="LUKS2 Passphrase (used only for Full Unattended mode; leave blank to pick interactively):" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,4,0,3"/>
+                            <PasswordBox x:Name="PwdLuks" MaxWidth="420" HorizontalAlignment="Left" Width="360"
+                                         Background="{StaticResource BgInput}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}" Padding="8,6"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardBorder}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <TextBlock Text="PRE-CONFIGURE WI-FI ON BOOT #1 (OPTIONAL)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                                <Button DockPanel.Dock="Right" Content="Detect Current Wi-Fi SSID" Style="{StaticResource SecondaryButton}" FontSize="12" Padding="10,5" Click="BtnDetectWifi_Click"/>
+                            </DockPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                    <TextBlock Text="Wi-Fi SSID" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3"/>
+                                    <TextBox x:Name="TxtWifiSsid" Background="{StaticResource BgInput}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}" Padding="8,6"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                    <TextBlock Text="Wi-Fi Passphrase (WPA-PSK)" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3"/>
+                                    <PasswordBox x:Name="PwdWifi" Background="{StaticResource BgInput}" Foreground="{StaticResource TextPrimary}" BorderBrush="{StaticResource BorderSubtle}" Padding="8,6"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <WrapPanel Margin="0,0,0,10">
+                        <Button Content="Generate &amp; Preview Kickstart (snapdragon-auto.ks)" Style="{StaticResource AccentButton}" Margin="0,0,10,6" Click="BtnGenerateKs_Click"/>
+                        <Button Content="Save Kickstart File..." Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" Click="BtnSaveKs_Click"/>
+                    </WrapPanel>
+                    <TextBox x:Name="TxtKsPreview" Height="150" IsReadOnly="True" TextWrapping="NoWrap"
+                             HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                             Background="{StaticResource BgInput}" Foreground="#8BE9FD" BorderBrush="{StaticResource BorderSubtle}"
+                             FontFamily="Cascadia Mono, Consolas" FontSize="11.5" Padding="10" Visibility="Collapsed"/>
+                </StackPanel>
+
+                <!-- STEP 4: ISO & AUTO-ISO BUILDER -->
                 <StackPanel x:Name="PanelIso" Visibility="Collapsed">
-                    <TextBlock Text="Fedora Silverblue 45 ISO &amp; Bootable USB" FontSize="22" FontWeight="SemiBold"/>
-                    <TextBlock Text="Download, verify SHA-256, and flash the official Fedora Silverblue 45 aarch64 installer."
+                    <TextBlock Text="ISO Download &amp; Omarchy Auto-ISO Builder (WSL2)" FontSize="22" FontWeight="SemiBold"/>
+                    <TextBlock Text="Download the official Fedora 45 aarch64 ISO and remaster it with Kickstart + device kernel args using WSL2."
                                FontSize="13" Foreground="{StaticResource TextSecondary}" Margin="0,3,0,16"/>
 
                     <Border Style="{StaticResource CardBorder}">
                         <StackPanel>
-                            <TextBlock Text="OFFICIAL FEDORA SILVERBLUE 45 AARCH64 ISO" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="TxtIsoHeader" Text="OFFICIAL FEDORA 45 AARCH64 ISO" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
                             <TextBlock x:Name="TxtIsoFile" Text="File: ..." FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4"/>
                             <TextBlock x:Name="TxtIsoMeta" Text="Expected SHA-256: ..." FontSize="12" FontFamily="Cascadia Mono, Consolas" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,10"/>
                             <TextBlock x:Name="TxtIsoStatus" Text="Checking local ISO..." FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8"/>
@@ -226,33 +344,43 @@
                             <TextBlock x:Name="TxtIsoProgressDetail" Text="" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,12"/>
 
                             <WrapPanel>
-                                <Button x:Name="BtnDownloadIso" Content="Download / Resume ISO" Style="{StaticResource AccentButton}"
-                                        Margin="0,0,10,6" Click="BtnDownloadIso_Click"/>
-                                <Button x:Name="BtnVerifyIso" Content="Verify SHA-256" Style="{StaticResource SecondaryButton}"
-                                        Margin="0,0,10,6" Click="BtnVerifyIso_Click"/>
-                                <Button x:Name="BtnCancelIso" Content="Cancel" Style="{StaticResource SecondaryButton}"
-                                        Margin="0,0,10,6" IsEnabled="False" Click="BtnCancelIso_Click"/>
-                                <Button Content="Open ISO Folder" Style="{StaticResource SecondaryButton}"
-                                        Margin="0,0,0,6" Click="BtnOpenIsoFolder_Click"/>
+                                <Button x:Name="BtnDownloadIso" Content="Download / Resume ISO" Style="{StaticResource AccentButton}" Margin="0,0,10,6" Click="BtnDownloadIso_Click"/>
+                                <Button x:Name="BtnVerifyIso" Content="Verify SHA-256" Style="{StaticResource SecondaryButton}" Margin="0,0,10,6" Click="BtnVerifyIso_Click"/>
+                                <Button x:Name="BtnCancelIso" Content="Cancel" Style="{StaticResource SecondaryButton}" Margin="0,0,10,6" IsEnabled="False" Click="BtnCancelIso_Click"/>
+                                <Button Content="Open ISO Folder" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" Click="BtnOpenIsoFolder_Click"/>
                             </WrapPanel>
                         </StackPanel>
                     </Border>
 
                     <Border Style="{StaticResource CardBorder}">
                         <StackPanel>
-                            <TextBlock Text="FLASH TO USB FLASH DRIVE" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
-                            <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,12"
-                                       Text="Use Fedora Media Writer to write the verified ISO to your USB drive cleanly (Select Custom Image -> pick the verified ISO in the iso\ folder). No drive will ever be erased automatically by this tool."/>
-                            <Button x:Name="BtnMediaWriter" Content="Install / Launch Fedora Media Writer"
-                                    Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Click="BtnMediaWriter_Click"/>
+                            <DockPanel Margin="0,0,0,8">
+                                <TextBlock Text="OMARCHY-STYLE CUSTOM AUTO-BOOT ISO (WSL2 + MKKSISO)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtWslStatus" Text="Checking WSL2..." FontSize="12" Foreground="{StaticResource TextSecondary}" HorizontalAlignment="Right"/>
+                            </DockPanel>
+                            <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"
+                                       Text="Bakes your Kickstart answers, device-specific GRUB kernel args (no more pressing 'e'!), and setup bundle directly into iso\Fedora-45-&lt;device&gt;-Auto.iso using Fedora's official lorax/mkksiso inside WSL2."/>
+
+                            <CheckBox x:Name="ChkPrebakeOci" IsChecked="True" Margin="0,0,0,10"
+                                      Content="Pre-Bake Vivobook S 15 S5507QAD Silverblue 45 OCI Image in WSL2 (multi-hour build; Boot #1 has 100% hardware working)"/>
+
+                            <WrapPanel>
+                                <Button x:Name="BtnBuildAutoIso" Content="Build Custom Auto-Boot ISO via WSL2" Style="{StaticResource AccentButton}"
+                                        Margin="0,0,10,6" Click="BtnBuildAutoIso_Click"/>
+                                <Button x:Name="BtnCancelAutoIso" Content="Cancel Build" Style="{StaticResource SecondaryButton}"
+                                        Margin="0,0,10,6" IsEnabled="False" Click="BtnCancelAutoIso_Click"/>
+                                <Button x:Name="BtnMediaWriter" Content="Install / Launch Fedora Media Writer"
+                                        Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" Click="BtnMediaWriter_Click"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="TxtAutoIsoStatus" Text="" FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,6,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
 
-                <!-- STEP 4: FIRMWARE & TRANSFER BUNDLE -->
+                <!-- STEP 5: FIRMWARE & TRANSFER BUNDLE -->
                 <StackPanel x:Name="PanelBundle" Visibility="Collapsed">
                     <TextBlock Text="Firmware Staging &amp; Linux Transfer Bundle" FontSize="22" FontWeight="SemiBold"/>
-                    <TextBlock Text="Prepare vendor firmware and export pre-configured Linux setup scripts to a folder or FAT32 USB."
+                    <TextBlock Text="Stage local Qualcomm firmware and export universal setup scripts + Kickstart to a folder or FAT32 USB."
                                FontSize="13" Foreground="{StaticResource TextSecondary}" Margin="0,3,0,16"/>
 
                     <Border Style="{StaticResource CardBorder}">
@@ -285,58 +413,67 @@
 
                     <Border Style="{StaticResource CardBorder}">
                         <StackPanel>
-                            <TextBlock Text="EXPORT TAILORED LINUX SETUP BUNDLE" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
+                            <TextBlock Text="EXPORT UNIVERSAL LINUX SETUP BUNDLE" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
                             <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,12"
-                                       Text="Writes 02-fedora-silverblue-setup.sh (with your Step 2 options baked in, Unix LF endings), 03-verify-hardware.sh, MANUAL-STEPS-CHEATSHEET.md, and any staged firmware/BSP into a target folder or USB drive."/>
+                                       Text="Writes 02-snapdragon-fedora-setup.sh (universal auto-detect), 02-fedora-silverblue-setup.sh (Vivobook S5507QAD), 03-verify-hardware.sh, snapdragon-auto.ks, MANUAL-STEPS-CHEATSHEET.md, and any staged firmware/BSP (strict Unix LF endings)."/>
                             <Button Content="Choose Destination Folder &amp; Export Bundle" Style="{StaticResource AccentButton}"
                                     HorizontalAlignment="Left" Click="BtnExportBundle_Click"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
 
-                <!-- STEP 5: BIOS & HANDOFF CHECKLIST -->
+                <!-- STEP 6: BIOS & HANDOFF CHECKLIST -->
                 <StackPanel x:Name="PanelChecklist" Visibility="Collapsed">
-                    <TextBlock Text="BIOS, Install &amp; Fedora Handoff Checklist" FontSize="22" FontWeight="SemiBold"/>
-                    <TextBlock Text="Follow these manual steps outside Windows, then run one command on Fedora."
+                    <TextBlock Text="BIOS, Boot &amp; Launch Handoff" FontSize="22" FontWeight="SemiBold"/>
+                    <TextBlock Text="One reboot into UEFI to disable Secure Boot — then boot your Auto-ISO and let Fedora handle the rest."
                                FontSize="13" Foreground="{StaticResource TextSecondary}" Margin="0,3,0,16"/>
 
                     <Border Style="{StaticResource CardBorder}">
                         <StackPanel>
-                            <TextBlock Text="STEP-BY-STEP CHECKLIST" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
-                            <CheckBox Content="1. Reboot and hold F2 -> ASUS UEFI -> Security -> Disable Secure Boot -> F10 Save &amp; Exit"/>
-                            <CheckBox Content="2. Tap ESC at boot -> select your Fedora Silverblue 45 aarch64 USB drive"/>
-                            <CheckBox Content="3. At GRUB, press 'e', append the kernel args below to the 'linux' line, press Ctrl+X (~30s black screen is normal)"/>
-                            <CheckBox Content="4. In Anaconda, install ONLY into unallocated space (do NOT format C:, Windows EFI, Recovery, or MYASUS)"/>
-                            <CheckBox Content="5. Boot Fedora Silverblue 45, connect Wi-Fi, create user (do NOT run rpm-ostree install)"/>
-                            <CheckBox Content="6. Copy your exported bundle folder to ~/ and run the setup command below"/>
-                            <CheckBox Content="7. Reboot into the new deployment and run the verification command below"/>
-                            <CheckBox Content="8. Optional: enroll Howdy IR face login"/>
+                            <TextBlock Text="1-CLICK UEFI SHORTCUT" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="TxtUefiKeysSummary" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"
+                                       Text="Disable Secure Boot in UEFI Firmware Settings before booting your Fedora USB."/>
+                            <Button Content="Reboot Straight to UEFI Settings (shutdown /r /fw /t 0)" Style="{StaticResource WarnActionButton}"
+                                    HorizontalAlignment="Left" Click="BtnRebootUefi_Click"/>
                         </StackPanel>
                     </Border>
 
                     <Border Style="{StaticResource CardBorder}">
                         <StackPanel>
-                            <TextBlock Text="QUICK-COPY COMMANDS" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,10"/>
+                            <TextBlock Text="STEP-BY-STEP CHECKLIST" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
+                            <CheckBox x:Name="ChkStep1" Content="1. Enter UEFI Settings -> Security -> Disable Secure Boot -> Save &amp; Exit"/>
+                            <CheckBox x:Name="ChkStep2" Content="2. Open Boot Menu -> select your Fedora 45 aarch64 USB drive"/>
+                            <CheckBox Content="3. If using the Custom Auto-ISO: just press Enter (GRUB args + Kickstart are already baked in!). If using stock ISO: press 'e', append kargs below, Ctrl+X"/>
+                            <CheckBox Content="4. Confirm unallocated free space if using Safe Confirm mode (do NOT format C:, Windows EFI, Recovery, or OEM)"/>
+                            <CheckBox Content="5. Boot into Fedora 45! (Pre-baked Vivobook OCI is ready immediately; otherwise run the universal setup command below)"/>
+                            <CheckBox Content="6. Run the verification script below"/>
+                            <CheckBox Content="7. Optional (S5507QAD): enroll Howdy IR face login"/>
+                        </StackPanel>
+                    </Border>
 
-                            <TextBlock Text="GRUB Kernel Arguments (Step 3):" FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
+                    <Border Style="{StaticResource CardBorder}">
+                        <StackPanel>
+                            <TextBlock Text="QUICK-COPY COMMANDS (DYNAMIC FOR SELECTED DEVICE)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,10"/>
+
+                            <TextBlock Text="Device Kernel Arguments (only needed on stock ISO):" FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
                             <DockPanel Margin="0,0,0,10">
                                 <Button DockPanel.Dock="Right" Content="Copy" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="CopyTag_Click" Tag="grub"/>
                                 <TextBox x:Name="BoxGrub" Style="{StaticResource CodeBox}"/>
                             </DockPanel>
 
-                            <TextBlock Text="Fedora Automated Setup (Step 6):" FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
+                            <TextBlock Text="Universal Snapdragon Post-Install Setup:" FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
                             <DockPanel Margin="0,0,0,10">
                                 <Button DockPanel.Dock="Right" Content="Copy" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="CopyTag_Click" Tag="setup"/>
                                 <TextBox x:Name="BoxSetup" Style="{StaticResource CodeBox}"/>
                             </DockPanel>
 
-                            <TextBlock Text="Post-Reboot Hardware Verification (Step 7):" FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
+                            <TextBlock Text="Post-Reboot Hardware Verification:" FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
                             <DockPanel Margin="0,0,0,10">
                                 <Button DockPanel.Dock="Right" Content="Copy" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="CopyTag_Click" Tag="verify"/>
                                 <TextBox x:Name="BoxVerify" Style="{StaticResource CodeBox}"/>
                             </DockPanel>
 
-                            <TextBlock Text="Howdy IR Face Login Enrollment (Step 8):" FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
+                            <TextBlock Text="Howdy IR Face Login Enrollment (Vivobook S 15 S5507QAD):" FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
                             <DockPanel Margin="0,0,0,4">
                                 <Button DockPanel.Dock="Right" Content="Copy" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="CopyTag_Click" Tag="howdy"/>
                                 <TextBox x:Name="BoxHowdy" Style="{StaticResource CodeBox}"/>
@@ -350,8 +487,8 @@
         <!-- Collapsible Bottom Activity Log -->
         <Border Grid.Column="1" Grid.Row="1" Background="{StaticResource BgSidebar}"
                 BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="16,8">
-            <Expander Header="Activity Log" Foreground="{StaticResource TextSecondary}" FontSize="12.5" IsExpanded="False">
-                <TextBox x:Name="TxtLog" Height="130" Margin="0,8,0,4" IsReadOnly="True"
+            <Expander x:Name="ExpanderLog" Header="Activity Log" Foreground="{StaticResource TextSecondary}" FontSize="12.5" IsExpanded="False">
+                <TextBox x:Name="TxtLog" Height="140" Margin="0,8,0,4" IsReadOnly="True"
                          VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"
                          Background="{StaticResource BgInput}" Foreground="{StaticResource TextSecondary}"
                          BorderBrush="{StaticResource BorderSubtle}" FontFamily="Cascadia Mono, Consolas" FontSize="11.5"/>

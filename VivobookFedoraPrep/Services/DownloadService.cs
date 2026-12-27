@@ -16,12 +16,15 @@ public static class DownloadService
     private static HttpClient CreateClient()
     {
         var c = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
-        c.DefaultRequestHeaders.UserAgent.ParseAdd("VivobookFedoraPrep/1.0");
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("SnapdragonFedoraPrep/2.0");
         return c;
     }
 
-    public static async Task<IsoMetadata> FetchFedora45MetadataAsync(CancellationToken ct = default)
+    public static async Task<IsoMetadata> FetchFedora45MetadataAsync(
+        FedoraEdition edition = FedoraEdition.Silverblue45,
+        CancellationToken ct = default)
     {
+        string targetVariant = edition == FedoraEdition.Workstation45 ? "Workstation" : "Silverblue";
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, "https://fedoraproject.org/releases.json");
@@ -37,11 +40,11 @@ public static class DownloadService
                 var arch = elem.TryGetProperty("arch", out var a) ? a.GetString() : null;
                 var variant = elem.TryGetProperty("variant", out var varEl) ? varEl.GetString() : null;
                 var link = elem.TryGetProperty("link", out var l) ? l.GetString() : null;
-                if (version == "45" && arch == "aarch64" && variant == "Silverblue" &&
+                if (version == "45" && arch == "aarch64" && variant == targetVariant &&
                     link != null && link.EndsWith(".iso", StringComparison.OrdinalIgnoreCase))
                 {
                     var sha = elem.TryGetProperty("sha256", out var s) ? s.GetString()?.ToLowerInvariant() ?? "" : "";
-                    long size = AppConstants.FallbackIsoSize;
+                    long size = edition == FedoraEdition.Silverblue45 ? AppConstants.FallbackSilverblueIsoSize : 0;
                     if (elem.TryGetProperty("size", out var szEl))
                     {
                         if (szEl.ValueKind == JsonValueKind.Number) size = szEl.GetInt64();
@@ -49,6 +52,7 @@ public static class DownloadService
                     }
                     return new IsoMetadata
                     {
+                        Edition = edition,
                         FileName = Path.GetFileName(new Uri(link).LocalPath),
                         Url = link,
                         Sha256 = sha,
@@ -60,7 +64,17 @@ public static class DownloadService
         }
         catch { }
 
-        return new IsoMetadata();
+        return edition == FedoraEdition.Workstation45
+            ? new IsoMetadata
+            {
+                Edition = FedoraEdition.Workstation45,
+                FileName = AppConstants.FallbackWorkstationIsoName,
+                Url = AppConstants.FallbackWorkstationIsoUrl,
+                Sha256 = "",
+                SizeBytes = 0,
+                FromLiveFeed = false
+            }
+            : new IsoMetadata();
     }
 
     public static async Task DownloadWithResumeAsync(
@@ -92,7 +106,6 @@ public static class DownloadService
         using var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         if (existing > 0 && resp.StatusCode == System.Net.HttpStatusCode.OK)
         {
-            // Server ignored Range header; restart cleanly.
             existing = 0;
         }
         else

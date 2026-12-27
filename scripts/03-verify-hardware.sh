@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 #
-# Post-reboot hardware verification for Fedora Silverblue 45 on ASUS Vivobook S 15 (S5507QAD).
+# Universal post-reboot hardware verification for Fedora 45 (Silverblue or Workstation)
+# on Snapdragon X Elite, Snapdragon X Plus, and Snapdragon 8cx Gen 3 laptops.
 
 set -u
 
@@ -13,34 +14,57 @@ FAIL=0
 pass() { printf '  \033[1;32m[PASS]\033[0m %s\n' "$*"; PASS=$((PASS + 1)); }
 warn() { printf '  \033[1;33m[WARN]\033[0m %s\n' "$*"; WARN=$((WARN + 1)); }
 fail() { printf '  \033[1;31m[FAIL]\033[0m %s\n' "$*"; FAIL=$((FAIL + 1)); }
-sect() { printf '\n\033[1;34m=== %s ===\033[0m\n' "$*"; }
+sect() { printf '\n\033[1;34m=== %s ===\n\033[0m' "$*"; }
 
-sect "Deployment & Kernel"
-echo "  Kernel: $(uname -r) ($(uname -m))"
-if command -v bootc >/dev/null 2>&1; then
+MODEL=""
+[ -r /proc/device-tree/model ] && MODEL="$(tr -d '\0' </proc/device-tree/model)"
+[ -z "$MODEL" ] && [ -r /sys/class/dmi/id/product_name ] && MODEL="$(tr -d '\0' </sys/class/dmi/id/product_name)"
+COMPAT=""
+[ -r /proc/device-tree/compatible ] && COMPAT="$(tr '\0' ' ' </proc/device-tree/compatible)"
+
+IS_VIVOBOOK_X1E=0
+if [[ "$MODEL" == *"S5507QAD"* || "$MODEL" == *"S5507QA"* || "$COMPAT" == *"x1e80100-asus-vivobook-s15"* ]] && [[ "$COMPAT" != *"x1p42100"* ]]; then
+    IS_VIVOBOOK_X1E=1
+fi
+IS_8CX3=0
+[[ "$COMPAT" == *"sc8280xp"* ]] && IS_8CX3=1
+
+sect "Hardware, Deployment & Kernel"
+echo "  Model:      ${MODEL:-unknown}"
+echo "  Compatible: ${COMPAT:-unknown}"
+echo "  Kernel:     $(uname -r) ($(uname -m))"
+if command -v bootc >/dev/null 2>&1 && [ -f /run/ostree-booted ]; then
     bootc status 2>/dev/null | sed 's/^/  /' || warn "bootc status failed (try sudo bootc status)"
-else
-    warn "bootc command not available"
 fi
 
 CMDLINE="$(cat /proc/cmdline)"
-echo "  Cmdline: $CMDLINE"
+echo "  Cmdline:    $CMDLINE"
 [[ "$CMDLINE" == *"systemd.tpm2_wait=0"* ]] && pass "systemd.tpm2_wait=0 present" || warn "systemd.tpm2_wait=0 missing (may add 90s boot delay)"
-[[ "$CMDLINE" == *"qcom_hamoa_ec.allow_suspend=1"* ]] && pass "qcom_hamoa_ec.allow_suspend=1 present (s2idle enabled)" || warn "qcom_hamoa_ec.allow_suspend=1 not present"
+if [ "$IS_8CX3" -eq 1 ]; then
+    [[ "$CMDLINE" == *"efi=noruntime"* ]] && pass "efi=noruntime present (8cx Gen 3)" || warn "efi=noruntime missing (recommended for 8cx Gen 3)"
+    [[ "$CMDLINE" == *"arm64.nopauth"* ]] && pass "arm64.nopauth present (8cx Gen 3)" || warn "arm64.nopauth missing (recommended for 8cx Gen 3)"
+fi
+if [ "$IS_VIVOBOOK_X1E" -eq 1 ]; then
+    [[ "$CMDLINE" == *"qcom_hamoa_ec.allow_suspend=1"* ]] && pass "qcom_hamoa_ec.allow_suspend=1 present (s2idle enabled)" || warn "qcom_hamoa_ec.allow_suspend=1 not present"
+fi
 
 sect "Kernel Modules"
 MODULES="$(lsmod | awk '{print $1}')"
-for m in scmi_cpufreq ath12k qcom_hamoa_ec; do
-    if printf '%s\n' "$MODULES" | grep -qx "$m"; then
-        pass "Module loaded: $m"
-    else
-        if [ "$m" = "qcom_hamoa_ec" ]; then
-            warn "Module not loaded: $m (expected if --ec no or stock kernel)"
-        else
-            warn "Module not loaded: $m"
-        fi
-    fi
-done
+if printf '%s\n' "$MODULES" | grep -qx "scmi_cpufreq"; then
+    pass "Module loaded: scmi_cpufreq"
+else
+    warn "Module not loaded: scmi_cpufreq"
+fi
+if printf '%s\n' "$MODULES" | grep -qEx "ath12k|ath11k_pci|ath11k"; then
+    pass "Qualcomm Wi-Fi module loaded ($(printf '%s\n' "$MODULES" | grep -Ex 'ath12k|ath11k_pci|ath11k' | tr '\n' ' '))"
+else
+    warn "No ath12k/ath11k Wi-Fi module loaded"
+fi
+if [ "$IS_VIVOBOOK_X1E" -eq 1 ]; then
+    printf '%s\n' "$MODULES" | grep -qx "qcom_hamoa_ec" \
+        && pass "Module loaded: qcom_hamoa_ec" \
+        || warn "Module not loaded: qcom_hamoa_ec (expected if --ec no or stock kernel)"
+fi
 
 sect "Battery & Power"
 if command -v upower >/dev/null 2>&1; then
@@ -49,7 +73,7 @@ if command -v upower >/dev/null 2>&1; then
         pass "Battery detected: $BAT_DEV"
         upower -i "$BAT_DEV" | grep -E 'state|percentage|energy-rate|time to' | sed 's/^/    /' || true
     else
-        fail "No battery device reported by upower (check QAD ADSP firmware)"
+        fail "No battery device reported by upower (check ADSP firmware)"
     fi
 else
     warn "upower not installed"
@@ -57,17 +81,14 @@ fi
 
 sect "Audio (Speakers / Headphone / Mics)"
 if command -v aplay >/dev/null 2>&1; then
-    if aplay -l 2>/dev/null | grep -qi 'Vivobook'; then
-        pass "ALSA card X1E80100-ASUS-Vivobook-S15 detected"
+    if aplay -l 2>/dev/null | grep -qiE 'Vivobook|SC8280XP|X1E80100|X1P42100|qcom|card [0-9]+:'; then
+        pass "ALSA sound card detected"
+        aplay -l 2>/dev/null | grep '^card ' | sed 's/^/    /' || true
     else
-        fail "Vivobook ALSA card not found (check DT overlay 10-audio & UCM)"
-        aplay -l 2>/dev/null | sed 's/^/    /' || true
+        fail "No ALSA sound card detected (check firmware / UCM)"
     fi
 else
     warn "aplay not installed"
-fi
-if command -v wpctl >/dev/null 2>&1; then
-    wpctl status 2>/dev/null | sed -n '/Sinks:/,/Filters:/p' | sed 's/^/    /' || true
 fi
 
 sect "Cameras & Video Nodes"
@@ -76,7 +97,7 @@ if [ -n "$VIDEO_NODES" ]; then
     VIDEO_COUNT="$(printf '%s\n' "$VIDEO_NODES" | wc -l | tr -d ' ')"
     pass "Found $VIDEO_COUNT V4L2 /dev/video* nodes"
 else
-    warn "No /dev/video* nodes found (requires patched kernel-vivobook)"
+    warn "No /dev/video* nodes found"
 fi
 if command -v cam >/dev/null 2>&1; then
     cam -l 2>/dev/null | sed 's/^/    /' || true
@@ -85,7 +106,7 @@ fi
 sect "GPU & Graphics"
 if command -v glxinfo >/dev/null 2>&1; then
     RENDERER="$(glxinfo -B 2>/dev/null | grep -i 'OpenGL renderer' || true)"
-    if printf '%s' "$RENDERER" | grep -qiE 'adreno|freedreno|turnip'; then
+    if printf '%s' "$RENDERER" | grep -qiE 'adreno|freedreno|turnip|fd[0-9]'; then
         pass "$RENDERER"
     elif [ -n "$RENDERER" ]; then
         warn "$RENDERER (software renderer?)"
@@ -121,14 +142,14 @@ else
     warn "efibootmgr not installed"
 fi
 
-if [ -x "$REPO_DIR/tools/selftest.sh" ]; then
+if [ "$IS_VIVOBOOK_X1E" -eq 1 ] && [ -x "$REPO_DIR/tools/selftest.sh" ]; then
     sect "Upstream vivobook-s15-fedora selftest.sh"
     bash "$REPO_DIR/tools/selftest.sh" || warn "selftest.sh reported warnings/failures"
 fi
 
 sect "Summary"
 echo "  PASS: $PASS | WARN: $WARN | FAIL: $FAIL"
-if [ -d "$REPO_DIR/userspace/howdy" ]; then
+if [ "$IS_VIVOBOOK_X1E" -eq 1 ] && [ -d "$REPO_DIR/userspace/howdy" ]; then
     echo
     echo "Optional Howdy IR face login commands:"
     echo "  cd \"$REPO_DIR\""
@@ -137,4 +158,4 @@ if [ -d "$REPO_DIR/userspace/howdy" ]; then
     echo "  sudo userspace/howdy/install-howdy.sh pam"
 fi
 echo
-echo "Recovery reminder: If any future image fails to boot, pick the previous GRUB entry and run: sudo bootc rollback"
+echo "Recovery reminder: If using Silverblue and an image fails to boot, pick the previous GRUB entry and run: sudo bootc rollback"

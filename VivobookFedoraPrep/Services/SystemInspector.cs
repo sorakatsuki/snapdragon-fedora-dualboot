@@ -55,6 +55,8 @@ public static class SystemInspector
         }
         catch { }
 
+        result.DetectedDeviceId = SnapdragonCatalog.Detect(result.Manufacturer, result.Model, result.CpuName).Id;
+
         // BIOS
         try
         {

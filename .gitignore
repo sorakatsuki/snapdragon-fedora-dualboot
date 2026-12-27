@@ -22,3 +22,6 @@ VivobookFedoraPrep/obj/
 # Temporary / generated outputs
 selftest-result.json
 vivobook-fedora-bundle/
+snapdragon-fedora-bundle/
+iso-staging/
+oemdrv-payload/

@@ -2,19 +2,40 @@ using System.IO;
 
 namespace VivobookFedoraPrep.Models;
 
+public enum FedoraEdition
+{
+    Silverblue45,
+    Workstation45
+}
+
+public enum DiskInstallMode
+{
+    SafeConfirmDisk,
+    FullUnattendedFreeSpace
+}
+
 public static class AppConstants
 {
-    public const string FallbackIsoName = "Fedora-Silverblue-Installer-45-1.4.aarch64.iso";
-    public const string FallbackIsoUrl = "https://download.fedoraproject.org/pub/fedora/linux/releases/45/Silverblue/aarch64/iso/" + FallbackIsoName;
-    public const string FallbackIsoSha256 = "907ff9ed6e7c2c374f760e9adf8da5bb92c468359e0573e6288295c7a9f764c2";
-    public const long FallbackIsoSize = 3076206592L;
+    public const string FallbackSilverblueIsoName = "Fedora-Silverblue-Installer-45-1.4.aarch64.iso";
+    public const string FallbackSilverblueIsoUrl = "https://download.fedoraproject.org/pub/fedora/linux/releases/45/Silverblue/aarch64/iso/" + FallbackSilverblueIsoName;
+    public const string FallbackSilverblueIsoSha256 = "907ff9ed6e7c2c374f760e9adf8da5bb92c468359e0573e6288295c7a9f764c2";
+    public const long FallbackSilverblueIsoSize = 3076206592L;
+
+    public const string FallbackWorkstationIsoName = "Fedora-Workstation-Live-45-1.4.aarch64.iso";
+    public const string FallbackWorkstationIsoUrl = "https://download.fedoraproject.org/pub/fedora/linux/releases/45/Workstation/aarch64/iso/" + FallbackWorkstationIsoName;
+
+    // Backwards-compatible aliases used by existing helpers
+    public const string FallbackIsoName = FallbackSilverblueIsoName;
+    public const string FallbackIsoUrl = FallbackSilverblueIsoUrl;
+    public const string FallbackIsoSha256 = FallbackSilverblueIsoSha256;
+    public const long FallbackIsoSize = FallbackSilverblueIsoSize;
 
     public const string BspFileName = "SOCPackage_forWebSite_Qualcomm_Z_V1.367.7800.0_44984.exe";
     public const string BspUrl = "https://dlcdnets.asus.com/pub/ASUS/nb/Image/Driver/DriverPackage/44984/" + BspFileName;
     public const string BspSha256 = "90bb38a0e60085ce5cd43ab8583d84843c36cc7763d457241f022c8b032867bc";
 
     public const string GrubKargs = "clk_ignore_unused systemd.tpm2_wait=0";
-    public const string SetupCmd = "bash 02-fedora-silverblue-setup.sh";
+    public const string SetupCmd = "bash 02-snapdragon-fedora-setup.sh";
     public const string VerifyCmd = "bash 03-verify-hardware.sh";
     public const string HowdyCmd = "cd ~/vivobook-s15-fedora && sudo userspace/howdy/install-howdy.sh add \"$USER\" && sudo userspace/howdy/install-howdy.sh test-cam && sudo userspace/howdy/install-howdy.sh pam";
 
@@ -73,6 +94,7 @@ public sealed class SystemAuditResult
     public string OsArchitecture { get; set; } = "";
     public bool IsAdmin { get; set; }
     public bool IsS5507 { get; set; }
+    public string DetectedDeviceId { get; set; } = "generic-snapdragon";
 
     public int BitLockerCode { get; set; } = -1;
     public string BitLockerText { get; set; } = "Unknown";
@@ -96,20 +118,41 @@ public sealed class SystemAuditResult
 
 public sealed class IsoMetadata
 {
-    public string FileName { get; set; } = AppConstants.FallbackIsoName;
-    public string Url { get; set; } = AppConstants.FallbackIsoUrl;
-    public string Sha256 { get; set; } = AppConstants.FallbackIsoSha256;
-    public long SizeBytes { get; set; } = AppConstants.FallbackIsoSize;
+    public FedoraEdition Edition { get; set; } = FedoraEdition.Silverblue45;
+    public string FileName { get; set; } = AppConstants.FallbackSilverblueIsoName;
+    public string Url { get; set; } = AppConstants.FallbackSilverblueIsoUrl;
+    public string Sha256 { get; set; } = AppConstants.FallbackSilverblueIsoSha256;
+    public long SizeBytes { get; set; } = AppConstants.FallbackSilverblueIsoSize;
     public bool FromLiveFeed { get; set; }
 }
 
 public sealed class SetupOptions
 {
+    public string DeviceProfileId { get; set; } = "asus-vivobook-s15-qad";
+    public FedoraEdition Edition { get; set; } = FedoraEdition.Silverblue45;
     public int FedoraSizeGB { get; set; } = 150;
     public bool FullKernelBuild { get; set; } = true;
     public bool EnableEcSuspend { get; set; } = true;
     public bool EnableHowdy { get; set; } = true;
     public bool EnableWifiWatchdog { get; set; } = true;
+}
+
+public sealed class AutoInstallConfig
+{
+    public string DeviceProfileId { get; set; } = "asus-vivobook-s15-qad";
+    public FedoraEdition Edition { get; set; } = FedoraEdition.Silverblue45;
+    public DiskInstallMode DiskMode { get; set; } = DiskInstallMode.SafeConfirmDisk;
+    public string FullName { get; set; } = "Fedora User";
+    public string Username { get; set; } = "user";
+    public string Password { get; set; } = "";
+    public string Hostname { get; set; } = "snapdragon-fedora";
+    public string Timezone { get; set; } = "America/Los_Angeles";
+    public string KeyboardLayout { get; set; } = "us";
+    public bool EnableLuks { get; set; } = true;
+    public string LuksPassphrase { get; set; } = "";
+    public string WifiSsid { get; set; } = "";
+    public string WifiPassword { get; set; } = "";
+    public bool PrebakeVivobookOci { get; set; } = true;
 }
 
 public static class ProjectPaths

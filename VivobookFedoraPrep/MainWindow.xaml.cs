@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -19,19 +20,22 @@ public partial class MainWindow : Window
     private readonly string _projectRoot;
     private SystemAuditResult _audit = new();
     private IsoMetadata _isoMeta = new();
+    private SnapdragonDeviceProfile _selectedDevice = SnapdragonCatalog.All[0];
     private CancellationTokenSource? _isoCts;
+    private CancellationTokenSource? _autoIsoCts;
+    private bool _isLoaded;
 
     public MainWindow()
     {
         InitializeComponent();
         _projectRoot = ProjectPaths.FindProjectRoot();
+        CmbDevice.ItemsSource = SnapdragonCatalog.All;
         Loaded += MainWindow_Loaded;
     }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        // Enable Windows 11 native dark title bar
         var hwnd = new WindowInteropHelper(this).Handle;
         int dark = 1;
         _ = DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
@@ -39,7 +43,7 @@ public partial class MainWindow : Window
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
-        BoxGrub.Text = AppConstants.GrubKargs;
+        _isLoaded = true;
         BoxSetup.Text = AppConstants.SetupCmd;
         BoxVerify.Text = AppConstants.VerifyCmd;
         BoxHowdy.Text = AppConstants.HowdyCmd;
@@ -48,6 +52,11 @@ public partial class MainWindow : Window
         await RefreshAuditAsync();
         await RefreshIsoMetadataAsync();
         RefreshBspStatus();
+
+        var (wslOk, wslDetail) = await WslIsoBuilder.CheckWsl2Async();
+        TxtWslStatus.Text = wslDetail;
+        TxtWslStatus.Foreground = GetStatusBrush(wslOk);
+        Log(wslDetail);
     }
 
     private void Log(string msg)
@@ -66,9 +75,10 @@ public partial class MainWindow : Window
         {
             PanelAudit.Visibility = tag == "0" ? Visibility.Visible : Visibility.Collapsed;
             PanelStorage.Visibility = tag == "1" ? Visibility.Visible : Visibility.Collapsed;
-            PanelIso.Visibility = tag == "2" ? Visibility.Visible : Visibility.Collapsed;
-            PanelBundle.Visibility = tag == "3" ? Visibility.Visible : Visibility.Collapsed;
-            PanelChecklist.Visibility = tag == "4" ? Visibility.Visible : Visibility.Collapsed;
+            PanelAutoConfig.Visibility = tag == "2" ? Visibility.Visible : Visibility.Collapsed;
+            PanelIso.Visibility = tag == "3" ? Visibility.Visible : Visibility.Collapsed;
+            PanelBundle.Visibility = tag == "4" ? Visibility.Visible : Visibility.Collapsed;
+            PanelChecklist.Visibility = tag == "5" ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
@@ -77,7 +87,7 @@ public partial class MainWindow : Window
         Log("Running read-only system & hardware audit...");
         _audit = await Task.Run(() => SystemInspector.Inspect(_projectRoot));
 
-        TxtModel.Text = $"{_audit.Manufacturer} {_audit.Model}" + (_audit.IsS5507 ? "  [Verified S5507]" : "  [Different Model]");
+        TxtModel.Text = $"{_audit.Manufacturer} {_audit.Model}";
         TxtCpu.Text = $"CPU: {_audit.CpuName} ({_audit.CpuCores} cores, {_audit.OsArchitecture})";
         TxtRamBios.Text = $"RAM: {_audit.RamGB:F1} GB  •  BIOS: {_audit.BiosVersion}";
 
@@ -103,7 +113,7 @@ public partial class MainWindow : Window
         {
             ExistingLinuxBanner.Visibility = Visibility.Visible;
             var sumGB = notable.Sum(p => p.SizeGB);
-            TxtExistingLinuxNotice.Text = $"Detected {notable.Count} existing non-Windows partition(s) (~{sumGB:F1} GB total) after C:. You can inspect/reuse them during Anaconda installation or shrink C: separately.";
+            TxtExistingLinuxNotice.Text = $"Detected {notable.Count} existing non-Windows partition(s) (~{sumGB:F1} GB total) after C:. You can inspect/reuse them during installation or shrink C: separately.";
         }
         else
         {
@@ -113,17 +123,64 @@ public partial class MainWindow : Window
         UsbList.ItemsSource = _audit.UsbDrives;
         TxtNoUsb.Visibility = _audit.UsbDrives.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        // Update variable storage slider bounds
+        // Auto-select detected Snapdragon profile
+        var detected = SnapdragonCatalog.FindById(_audit.DetectedDeviceId);
+        CmbDevice.SelectedItem = detected;
+        TxtDetectedTag.Text = detected.Id != "generic-snapdragon"
+            ? $"Auto-detected: {detected.Vendor} {detected.DisplayName}"
+            : "Manual selection recommended";
+        ApplySelectedDevice(detected);
+
         int maxSlider = Math.Max(AppConstants.MinFedoraGB, _audit.MaxSafeShrinkGB);
         SliderFedoraGB.Minimum = AppConstants.MinFedoraGB;
         SliderFedoraGB.Maximum = maxSlider;
-        int defaultVal = Math.Clamp(150, AppConstants.MinFedoraGB, maxSlider);
-        SliderFedoraGB.Value = defaultVal;
+        SliderFedoraGB.Value = Math.Clamp(150, AppConstants.MinFedoraGB, maxSlider);
         TxtMaxSafeLabel.Text = $"Max safe shrink: {_audit.MaxSafeShrinkGB} GB (keeps {AppConstants.WindowsReserveGB} GB Windows reserve)";
         UpdateShrinkPreview();
 
         FirmwareList.ItemsSource = _audit.FirmwareFiles;
-        Log($"Audit complete: {_audit.Model}, C: free {_audit.CFreeGB:F1} GB, {_audit.UsbDrives.Count} USB drive(s).");
+        Log($"Audit complete: {_audit.Model} -> profile '{detected.Id}', C: free {_audit.CFreeGB:F1} GB.");
+    }
+
+    private void CmbDevice_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_isLoaded) return;
+        if (CmbDevice.SelectedItem is SnapdragonDeviceProfile profile)
+        {
+            ApplySelectedDevice(profile);
+            TxtDetectedTag.Text = profile.Id == _audit.DetectedDeviceId ? "Auto-detected match" : "Manual override";
+        }
+    }
+
+    private void ApplySelectedDevice(SnapdragonDeviceProfile profile)
+    {
+        _selectedDevice = profile;
+        SidebarDeviceText.Text = $"{profile.Vendor} {profile.DisplayName}";
+        TxtDeviceTier.Text = profile.FirmwareTierBadge;
+        TxtDeviceKeys.Text = $"BIOS: {profile.BiosKey}  •  Boot Menu: {profile.BootMenuKey}";
+        TxtDeviceKargs.Text = $"kargs: {profile.KernelArgs}";
+        TxtDeviceNotes.Text = profile.Notes;
+
+        CardVivobookOptions.Visibility = profile.SupportsVivobookOci ? Visibility.Visible : Visibility.Collapsed;
+        CardGenericSnapdragonInfo.Visibility = profile.SupportsVivobookOci ? Visibility.Collapsed : Visibility.Visible;
+        TxtGenericProfileNote.Text = $"{profile.Vendor} {profile.DisplayName} ({profile.SoC})\nDTB: {profile.DtbName}\n{profile.Notes}";
+
+        bool isSilverblue = RbSilverblue.IsChecked == true;
+        ChkPrebakeOci.IsEnabled = profile.SupportsVivobookOci && isSilverblue;
+        if (!ChkPrebakeOci.IsEnabled) ChkPrebakeOci.IsChecked = false;
+        else ChkPrebakeOci.IsChecked = true;
+
+        BoxGrub.Text = profile.KernelArgs;
+        TxtUefiKeysSummary.Text = $"For {profile.Vendor} {profile.DisplayName}: BIOS key is [{profile.BiosKey}], Boot Menu key is [{profile.BootMenuKey}]. Click below to jump straight into UEFI Settings.";
+        ChkStep1.Content = $"1. Enter UEFI ({profile.BiosKey}) -> Security -> Disable Secure Boot -> Save & Exit";
+        ChkStep2.Content = $"2. Open Boot Menu ({profile.BootMenuKey}) -> select your Fedora 45 aarch64 USB drive";
+    }
+
+    private async void Edition_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_isLoaded) return;
+        ApplySelectedDevice(_selectedDevice);
+        await RefreshIsoMetadataAsync();
     }
 
     private Brush GetStatusBrush(bool ok) =>
@@ -139,19 +196,32 @@ public partial class MainWindow : Window
     {
         if (TxtSizeBadge == null || TxtShrinkPreview == null || BtnShrinkC == null || SliderFedoraGB == null) return;
         int gb = (int)Math.Round(SliderFedoraGB.Value);
-        string tag = gb >= AppConstants.RecommendedFedoraGB ? "Recommended (Full Kernel Build)" : "Minimum (Stage 1 / External RPMs)";
+        string tag = gb >= AppConstants.RecommendedFedoraGB ? "Recommended (Full Kernel Build)" : "Minimum (Pre-baked / Tier 1 / Stage 1)";
         TxtSizeBadge.Text = $"{gb} GB — {tag}";
         double targetC = Math.Max(0, _audit.CTotalGB - gb);
         TxtShrinkPreview.Text = $"Resize-Partition -DriveLetter C -Size ({targetC:F1} GB)   # frees {gb} GB unallocated";
         BtnShrinkC.IsEnabled = _audit.MaxSafeShrinkGB >= AppConstants.MinFedoraGB;
     }
 
+    private FedoraEdition CurrentEdition() =>
+        RbWorkstation.IsChecked == true ? FedoraEdition.Workstation45 : FedoraEdition.Silverblue45;
+
     private async Task RefreshIsoMetadataAsync()
     {
-        _isoMeta = await DownloadService.FetchFedora45MetadataAsync();
-        TxtIsoFile.Text = $"{_isoMeta.FileName}  ({_isoMeta.SizeBytes / (1024.0 * 1024.0 * 1024.0):F2} GB)" +
-                          (_isoMeta.FromLiveFeed ? "  •  Live Fedora feed" : "  •  Verified pinned metadata");
-        TxtIsoMeta.Text = $"SHA-256: {_isoMeta.Sha256}";
+        var ed = CurrentEdition();
+        TxtIsoHeader.Text = ed == FedoraEdition.Workstation45
+            ? "OFFICIAL FEDORA WORKSTATION 45 AARCH64 ISO"
+            : "OFFICIAL FEDORA SILVERBLUE 45 AARCH64 ISO";
+
+        _isoMeta = await DownloadService.FetchFedora45MetadataAsync(ed);
+        var sizeStr = _isoMeta.SizeBytes > 0
+            ? $" ({_isoMeta.SizeBytes / (1024.0 * 1024.0 * 1024.0):F2} GB)"
+            : "";
+        TxtIsoFile.Text = $"{_isoMeta.FileName}{sizeStr}" +
+                          (_isoMeta.FromLiveFeed ? "  •  Live Fedora feed" : "  •  Pinned metadata");
+        TxtIsoMeta.Text = string.IsNullOrEmpty(_isoMeta.Sha256)
+            ? "SHA-256: Refresh online to retrieve checksum."
+            : $"SHA-256: {_isoMeta.Sha256}";
         UpdateLocalIsoStatus();
     }
 
@@ -169,16 +239,22 @@ public partial class MainWindow : Window
         }
 
         long len = new FileInfo(path).Length;
-        if (len == _isoMeta.SizeBytes)
+        if (_isoMeta.SizeBytes > 0 && len == _isoMeta.SizeBytes)
         {
             TxtIsoStatus.Text = $"Status: Downloaded ({len / (1024.0 * 1024.0 * 1024.0):F2} GB). Click 'Verify SHA-256' to confirm integrity.";
+            TxtIsoStatus.Foreground = (Brush)FindResource("AccentBrush");
+            ProgIso.Value = 100;
+        }
+        else if (_isoMeta.SizeBytes == 0 && len > 1_000_000_000)
+        {
+            TxtIsoStatus.Text = $"Status: Present ({len / (1024.0 * 1024.0 * 1024.0):F2} GB).";
             TxtIsoStatus.Foreground = (Brush)FindResource("AccentBrush");
             ProgIso.Value = 100;
         }
         else
         {
             double pct = _isoMeta.SizeBytes > 0 ? len * 100.0 / _isoMeta.SizeBytes : 0;
-            TxtIsoStatus.Text = $"Status: Partial download ({len / (1024.0 * 1024.0):F0} MB / {_isoMeta.SizeBytes / (1024.0 * 1024.0):F0} MB — {pct:F1}%). Click Download to resume.";
+            TxtIsoStatus.Text = $"Status: Partial download ({len / (1024.0 * 1024.0):F0} MB — {pct:F1}%). Click Download to resume.";
             TxtIsoStatus.Foreground = (Brush)FindResource("WarnBrush");
             ProgIso.Value = pct;
         }
@@ -196,7 +272,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            TxtBspStatus.Text = "ASUS BSP 1.367 (~170 MB): Not downloaded (optional for 100% offline firmware + ASUS boot logo).";
+            TxtBspStatus.Text = "ASUS BSP 1.367 (~170 MB): Not downloaded (optional offline firmware + ASUS boot logo for S5507QAD).";
             TxtBspStatus.Foreground = (Brush)FindResource("TextSecondary");
             ProgBsp.Value = 0;
         }
@@ -204,6 +280,8 @@ public partial class MainWindow : Window
 
     private SetupOptions CurrentOptions() => new()
     {
+        DeviceProfileId = _selectedDevice.Id,
+        Edition = CurrentEdition(),
         FedoraSizeGB = (int)Math.Round(SliderFedoraGB.Value),
         FullKernelBuild = RbFullBuild.IsChecked == true,
         EnableEcSuspend = ChkEc.IsChecked == true,
@@ -211,19 +289,30 @@ public partial class MainWindow : Window
         EnableWifiWatchdog = ChkWifi.IsChecked == true
     };
 
+    private AutoInstallConfig CurrentAutoConfig() => new()
+    {
+        DeviceProfileId = _selectedDevice.Id,
+        Edition = CurrentEdition(),
+        DiskMode = RbDiskAuto.IsChecked == true ? DiskInstallMode.FullUnattendedFreeSpace : DiskInstallMode.SafeConfirmDisk,
+        FullName = TxtFullName.Text,
+        Username = TxtUsername.Text,
+        Password = PwdUser.Password,
+        Hostname = TxtHostname.Text,
+        Timezone = TxtTimezone.Text,
+        KeyboardLayout = TxtKeyboard.Text,
+        EnableLuks = ChkLuks.IsChecked == true,
+        LuksPassphrase = PwdLuks.Password,
+        WifiSsid = TxtWifiSsid.Text,
+        WifiPassword = PwdWifi.Password,
+        PrebakeVivobookOci = ChkPrebakeOci.IsChecked == true && _selectedDevice.SupportsVivobookOci
+    };
+
     private async void BtnRefreshAudit_Click(object sender, RoutedEventArgs e) => await RefreshAuditAsync();
 
     private void BtnElevate_Click(object sender, RoutedEventArgs e)
     {
-        try
-        {
-            PrepOperations.RelaunchAsAdmin();
-            Close();
-        }
-        catch (Exception ex)
-        {
-            Log($"Elevation cancelled/failed: {ex.Message}");
-        }
+        try { PrepOperations.RelaunchAsAdmin(); Close(); }
+        catch (Exception ex) { Log($"Elevation cancelled/failed: {ex.Message}"); }
     }
 
     private void BtnOpenProject_Click(object sender, RoutedEventArgs e) =>
@@ -235,8 +324,8 @@ public partial class MainWindow : Window
         var dialog = new Window
         {
             Title = "Credits & Sources",
-            Width = 600,
-            Height = 470,
+            Width = 640,
+            Height = 520,
             Owner = this,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = (Brush)FindResource("BgCanvas"),
@@ -262,65 +351,41 @@ public partial class MainWindow : Window
 
         if (File.Exists(creditsPath))
         {
-            var openBtn = new Button
-            {
-                Content = "Open CREDITS.md",
-                Style = (Style)FindResource("SecondaryButton"),
-                Margin = new Thickness(0, 0, 8, 0)
-            };
+            var openBtn = new Button { Content = "Open CREDITS.md", Style = (Style)FindResource("SecondaryButton"), Margin = new Thickness(0, 0, 8, 0) };
             openBtn.Click += (_, _) => Process.Start(new ProcessStartInfo { FileName = creditsPath, UseShellExecute = true });
             btnBar.Children.Add(openBtn);
         }
-
-        var closeBtn = new Button
-        {
-            Content = "Close",
-            Style = (Style)FindResource("AccentButton")
-        };
+        var closeBtn = new Button { Content = "Close", Style = (Style)FindResource("AccentButton") };
         closeBtn.Click += (_, _) => dialog.Close();
         btnBar.Children.Add(closeBtn);
         root.Children.Add(btnBar);
 
         var header = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
         DockPanel.SetDock(header, Dock.Top);
-        header.Children.Add(new TextBlock
-        {
-            Text = "Credits & Upstream Sources",
-            FontSize = 18,
-            FontWeight = FontWeights.SemiBold
-        });
-        header.Children.Add(new TextBlock
-        {
-            Text = "Unofficial community tool — no proprietary firmware or ISOs redistributed.",
-            FontSize = 12,
-            Foreground = (Brush)FindResource("TextMuted"),
-            Margin = new Thickness(0, 2, 0, 0)
-        });
+        header.Children.Add(new TextBlock { Text = "Credits & Upstream Sources", FontSize = 18, FontWeight = FontWeights.SemiBold });
+        header.Children.Add(new TextBlock { Text = "Unofficial community tool — no proprietary firmware or ISOs redistributed.", FontSize = 12, Foreground = (Brush)FindResource("TextMuted"), Margin = new Thickness(0, 2, 0, 0) });
         root.Children.Add(header);
 
         var bodyText =
-            "Primary Inspiration & Linux Backend\n" +
-            "• BurninChrome/vivobook-s15-fedora\n" +
+            "Primary Inspiration & Backends\n" +
+            "• BurninChrome/vivobook-s15-fedora (Silverblue 45 bootc, DT overlays, kernel-vivobook, EC/s2idle, Howdy)\n" +
             "  https://github.com/BurninChrome/vivobook-s15-fedora\n" +
-            "  (Silverblue 45 bootc image, DT overlays, kernel-vivobook patches, EC/s2idle, Howdy, Wi-Fi watchdog, selftest.sh)\n\n" +
-            "Fedora Project & ARM/WoA Tooling\n" +
-            "• Snapdragon WoA Laptop Install Guide (Hans de Goede & contributors)\n" +
+            "• Omarchy Linux (DHH / Basecamp — inspiration for single-form & cidata/Kickstart unattended install UX)\n" +
+            "  https://omarchy.org\n\n" +
+            "Fedora Project & Automated ISO Tooling\n" +
+            "• Snapdragon WoA Laptop Install Guide (Hans de Goede & contributors), Stubble .dtbauto, releases.json\n" +
             "  https://fedoraproject.org/wiki/Snapdragon_WoA_Laptop_Install\n" +
-            "• Fedora Media Writer (FedoraQt)\n" +
-            "  https://github.com/FedoraQt/MediaWriter\n\n" +
-            "Upstream Snapdragon X Elite & Vivobook S 15 Contributors\n" +
-            "• bingo1991 (audio bring-up, DTB-in-UKI, UCM base)\n" +
-            "• HurlyDesousa / Grokbot (CCI camera GDSC fix)\n" +
-            "• Ramshouriesh R (HM1092 IR camera driver)\n" +
-            "• Anvesh Jain P (Qualcomm qcom-hamoa-ec extensions)\n" +
-            "• Alexandru Marc Serdeliuc (hid-asus-ec basis)\n" +
-            "• Icecream95 (HID-BPF keyboard), Jens Glathe (PS883x / DT)\n" +
-            "• Nicolas Derumigny (EC research), Aleksandrs Vinarskis (ACPI/AeoB)\n" +
-            "• Elliot Huang (DMIC routing), boltgolt & starfish (Howdy)\n\n" +
+            "• Fedora lorax / mkksiso & Anaconda Kickstart\n" +
+            "• Fedora Media Writer (https://github.com/FedoraQt/MediaWriter)\n" +
+            "• qcom-firmware-extract (Debian/Ubuntu/Fedora Qualcomm laptop maintainers)\n\n" +
+            "Snapdragon X Elite / X Plus / 8cx Gen 3 Linux Contributors\n" +
+            "• bingo1991, HurlyDesousa / Grokbot, Ramshouriesh R, Anvesh Jain P (Qualcomm)\n" +
+            "• Alexandru Marc Serdeliuc, Icecream95, Jens Glathe, Nicolas Derumigny\n" +
+            "• Aleksandrs Vinarskis, Elliot Huang, boltgolt & starfish (Howdy), #aarch64-laptops\n\n" +
             "Windows 11 GUI\n" +
-            "• Microsoft .NET 9 WPF (win-arm64), Fluent Design System, Win32 DWM";
+            "• Microsoft .NET 9 WPF (win-arm64), Fluent Design System, Win32 DWM, pure C# SHA-512 crypt ($6$)";
 
-        var box = new TextBox
+        root.Children.Add(new TextBox
         {
             Text = bodyText,
             IsReadOnly = true,
@@ -331,9 +396,7 @@ public partial class MainWindow : Window
             BorderBrush = (Brush)FindResource("BorderSubtle"),
             Padding = new Thickness(12),
             FontSize = 12.5
-        };
-        root.Children.Add(box);
-
+        });
         dialog.Content = root;
         dialog.ShowDialog();
     }
@@ -345,17 +408,14 @@ public partial class MainWindow : Window
     {
         int gb = (int)Math.Round(SliderFedoraGB.Value);
         var confirm = MessageBox.Show(
-            $"Shrink Windows C: volume by {gb} GB to create unallocated space for Fedora Silverblue 45?\n\n" +
-            $"Current C: Free: {_audit.CFreeGB:F1} GB\n" +
-            $"Remaining C: Free after shrink: ~{_audit.CFreeGB - gb:F1} GB\n\n" +
-            "Windows EFI, Recovery, and MYASUS partitions will NOT be modified.\n" +
-            "This will prompt for Administrator (UAC) elevation.",
+            $"Shrink Windows C: volume by {gb} GB to create unallocated space for Fedora 45?\n\n" +
+            $"Current C: Free: {_audit.CFreeGB:F1} GB\nRemaining C: Free after shrink: ~{_audit.CFreeGB - gb:F1} GB\n\n" +
+            "Windows EFI, Recovery, and MYASUS partitions will NOT be modified.",
             "Confirm Guarded Partition Shrink",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
 
         if (confirm != MessageBoxResult.Yes) return;
-
         BtnShrinkC.IsEnabled = false;
         try
         {
@@ -365,10 +425,43 @@ public partial class MainWindow : Window
                 ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
             await RefreshAuditAsync();
         }
-        finally
+        finally { BtnShrinkC.IsEnabled = true; }
+    }
+
+    private void BtnDetectWifi_Click(object sender, RoutedEventArgs e)
+    {
+        var ssid = PrepOperations.GetCurrentWindowsWifiSsid();
+        if (!string.IsNullOrEmpty(ssid))
         {
-            BtnShrinkC.IsEnabled = true;
+            TxtWifiSsid.Text = ssid;
+            Log($"Detected active Wi-Fi SSID: {ssid}");
         }
+        else
+        {
+            MessageBox.Show("Could not detect an active Wi-Fi SSID. You can type it manually.", "Wi-Fi Detection", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    private void BtnGenerateKs_Click(object sender, RoutedEventArgs e)
+    {
+        var ks = KickstartGenerator.Generate(_selectedDevice, CurrentAutoConfig(), CurrentOptions());
+        TxtKsPreview.Text = ks;
+        TxtKsPreview.Visibility = Visibility.Visible;
+        Log($"Generated Kickstart preview for {_selectedDevice.Id} ({ks.Length} bytes, LF only, no clearpart).");
+    }
+
+    private void BtnSaveKs_Click(object sender, RoutedEventArgs e)
+    {
+        var sfd = new SaveFileDialog
+        {
+            Title = "Save Fedora Kickstart File",
+            FileName = "snapdragon-auto.ks",
+            Filter = "Kickstart (*.ks)|*.ks|All files (*.*)|*.*"
+        };
+        if (sfd.ShowDialog() != true) return;
+        var ks = KickstartGenerator.Generate(_selectedDevice, CurrentAutoConfig(), CurrentOptions());
+        File.WriteAllText(sfd.FileName, ks, new UTF8Encoding(false));
+        Log($"Saved Kickstart to {sfd.FileName}");
     }
 
     private async void BtnDownloadIso_Click(object sender, RoutedEventArgs e)
@@ -377,9 +470,8 @@ public partial class MainWindow : Window
         BtnDownloadIso.IsEnabled = false;
         BtnVerifyIso.IsEnabled = false;
         BtnCancelIso.IsEnabled = true;
-
         var dest = GetIsoPath();
-        Log($"Downloading Fedora Silverblue 45 ISO -> {dest}");
+        Log($"Downloading {_isoMeta.FileName} -> {dest}");
         try
         {
             var progress = new Progress<DownloadProgress>(p =>
@@ -388,12 +480,13 @@ public partial class MainWindow : Window
                 ProgIso.Value = pct;
                 TxtIsoStatus.Text = $"Downloading... {pct:F1}%";
                 TxtIsoStatus.Foreground = (Brush)FindResource("AccentBrush");
-                TxtIsoProgressDetail.Text = $"{p.BytesReceived / (1024.0 * 1024.0):F0} MB / {p.TotalBytes / (1024.0 * 1024.0):F0} MB  ({p.SpeedMBps:F1} MB/s)";
+                TxtIsoProgressDetail.Text = $"{p.BytesReceived / (1024.0 * 1024.0):F0} MB / {p.TotalBytes / (1024.0 * 1024.0):F0} MB ({p.SpeedMBps:F1} MB/s)";
             });
-
             await DownloadService.DownloadWithResumeAsync(_isoMeta.Url, dest, _isoMeta.SizeBytes, progress, _isoCts.Token);
-            Log("ISO download finished; verifying SHA-256...");
-            await VerifyIsoCoreAsync(_isoCts.Token);
+            if (!string.IsNullOrEmpty(_isoMeta.Sha256))
+                await VerifyIsoCoreAsync(_isoCts.Token);
+            else
+                UpdateLocalIsoStatus();
         }
         catch (OperationCanceledException)
         {
@@ -422,51 +515,97 @@ public partial class MainWindow : Window
     {
         BtnVerifyIso.IsEnabled = false;
         BtnDownloadIso.IsEnabled = false;
-        try
-        {
-            await VerifyIsoCoreAsync(CancellationToken.None);
-        }
-        finally
-        {
-            BtnVerifyIso.IsEnabled = true;
-            BtnDownloadIso.IsEnabled = true;
-        }
+        try { await VerifyIsoCoreAsync(CancellationToken.None); }
+        finally { BtnVerifyIso.IsEnabled = true; BtnDownloadIso.IsEnabled = true; }
     }
 
     private async Task VerifyIsoCoreAsync(CancellationToken ct)
     {
         var path = GetIsoPath();
-        if (!File.Exists(path))
+        if (!File.Exists(path) || string.IsNullOrEmpty(_isoMeta.Sha256))
         {
-            TxtIsoStatus.Text = "ISO file not found. Click Download first.";
+            TxtIsoStatus.Text = "ISO missing or expected checksum unavailable.";
             TxtIsoStatus.Foreground = (Brush)FindResource("WarnBrush");
             return;
         }
-
         TxtIsoStatus.Text = "Computing SHA-256 checksum...";
-        TxtIsoStatus.Foreground = (Brush)FindResource("AccentBrush");
-        var progress = new Progress<double>(pct =>
-        {
-            ProgIso.Value = pct;
-            TxtIsoProgressDetail.Text = $"Hashing ISO... {pct:F0}%";
-        });
-
+        var progress = new Progress<double>(pct => { ProgIso.Value = pct; TxtIsoProgressDetail.Text = $"Hashing... {pct:F0}%"; });
         var actual = await DownloadService.ComputeSha256Async(path, progress, ct);
         if (actual.Equals(_isoMeta.Sha256, StringComparison.OrdinalIgnoreCase))
         {
-            TxtIsoStatus.Text = "VERIFIED: Official Fedora Silverblue 45 SHA-256 matches!";
+            TxtIsoStatus.Text = "VERIFIED: Official Fedora 45 SHA-256 matches!";
             TxtIsoStatus.Foreground = (Brush)FindResource("SuccessBrush");
-            TxtIsoProgressDetail.Text = $"Verified SHA-256: {actual}";
+            TxtIsoProgressDetail.Text = actual;
             Log($"ISO SHA-256 VERIFIED: {actual}");
         }
         else
         {
-            TxtIsoStatus.Text = "CHECKSUM MISMATCH — file may be incomplete or corrupted!";
+            TxtIsoStatus.Text = "CHECKSUM MISMATCH!";
             TxtIsoStatus.Foreground = (Brush)FindResource("DangerBrush");
             TxtIsoProgressDetail.Text = $"Got: {actual}";
-            Log($"ISO SHA-256 MISMATCH: expected {_isoMeta.Sha256}, got {actual}");
+            Log($"ISO mismatch: expected {_isoMeta.Sha256}, got {actual}");
         }
     }
+
+    private async void BtnBuildAutoIso_Click(object sender, RoutedEventArgs e)
+    {
+        var baseIso = GetIsoPath();
+        if (!File.Exists(baseIso))
+        {
+            MessageBox.Show("Download the base Fedora 45 ISO above first before building the Auto-Boot ISO.", "Base ISO Missing", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var cfg = CurrentAutoConfig();
+        if (string.IsNullOrEmpty(cfg.Password))
+        {
+            MessageBox.Show("Set a Login / sudo Password in Step 3 (Auto-Install Config) before building the unattended ISO.", "Password Required", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (cfg.PrebakeVivobookOci)
+        {
+            var confirm = MessageBox.Show(
+                "Pre-baking the Vivobook S 15 S5507QAD Silverblue 45 OCI image inside WSL2 compiles kernel-vivobook (takes several hours and ~60 GB free space).\n\nUncheck 'Pre-Bake Vivobook S 15 OCI' to build a fast ~2-minute Auto-Boot ISO instead.\n\nStart full WSL2 pre-bake now?",
+                "Confirm Multi-Hour WSL2 Build", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes) return;
+        }
+
+        var stagingDir = Path.Combine(_projectRoot, "iso-staging");
+        Directory.CreateDirectory(stagingDir);
+        var ksPath = Path.Combine(stagingDir, "snapdragon-auto.ks");
+        var bundleDir = Path.Combine(stagingDir, "bundle");
+        var ksText = KickstartGenerator.Generate(_selectedDevice, cfg, CurrentOptions());
+        File.WriteAllText(ksPath, ksText, new UTF8Encoding(false));
+        PrepOperations.ExportLinuxBundle(_projectRoot, bundleDir, CurrentOptions(), Log);
+
+        ExpanderLog.IsExpanded = true;
+        BtnBuildAutoIso.IsEnabled = false;
+        BtnCancelAutoIso.IsEnabled = true;
+        TxtAutoIsoStatus.Text = "Building custom Auto-Boot ISO inside WSL2 (check Activity Log)...";
+        _autoIsoCts = new CancellationTokenSource();
+
+        try
+        {
+            var (ok, outIso, msg) = await WslIsoBuilder.BuildAutoIsoAsync(
+                _projectRoot, baseIso, ksPath, bundleDir, _selectedDevice, CurrentOptions(),
+                cfg.PrebakeVivobookOci, Log, _autoIsoCts.Token);
+
+            TxtAutoIsoStatus.Text = msg;
+            TxtAutoIsoStatus.Foreground = GetStatusBrush(ok);
+            MessageBox.Show(msg, ok ? "Auto-Boot ISO Ready" : "ISO Build Failed", MessageBoxButton.OK,
+                ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        finally
+        {
+            BtnBuildAutoIso.IsEnabled = true;
+            BtnCancelAutoIso.IsEnabled = false;
+            _autoIsoCts.Dispose();
+            _autoIsoCts = null;
+        }
+    }
+
+    private void BtnCancelAutoIso_Click(object sender, RoutedEventArgs e) => _autoIsoCts?.Cancel();
 
     private void BtnOpenIsoFolder_Click(object sender, RoutedEventArgs e)
     {
@@ -478,23 +617,15 @@ public partial class MainWindow : Window
     private async void BtnMediaWriter_Click(object sender, RoutedEventArgs e)
     {
         BtnMediaWriter.IsEnabled = false;
-        try
-        {
-            bool ok = await PrepOperations.InstallOrLaunchMediaWriterAsync(Log);
-            if (!ok)
-                MessageBox.Show("Could not automatically launch Fedora Media Writer. Check the Activity Log.", "Fedora Media Writer", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-        finally
-        {
-            BtnMediaWriter.IsEnabled = true;
-        }
+        try { await PrepOperations.InstallOrLaunchMediaWriterAsync(Log); }
+        finally { BtnMediaWriter.IsEnabled = true; }
     }
 
     private void BtnStageDriverStore_Click(object sender, RoutedEventArgs e)
     {
         int copied = PrepOperations.StageDriverStoreFirmware(_projectRoot, Log);
         FirmwareList.ItemsSource = SystemInspector.ScanFirmware(_projectRoot);
-        MessageBox.Show($"Staged {copied} / {AppConstants.RequiredFirmwareFiles.Length} firmware files from Windows DriverStore into firmware-backup\\.\n\nNote: For all 6 files + ASUS boot logo offline, you can also download the official ASUS BSP 1.367 package.",
+        MessageBox.Show($"Staged {copied} / {AppConstants.RequiredFirmwareFiles.Length} firmware files from Windows DriverStore into firmware-backup\\.",
             "DriverStore Firmware Staged", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -502,7 +633,6 @@ public partial class MainWindow : Window
     {
         BtnDownloadBsp.IsEnabled = false;
         var dest = Path.Combine(_projectRoot, "bsp", AppConstants.BspFileName);
-        Log($"Downloading official ASUS BSP 1.367 -> {dest}");
         try
         {
             var progress = new Progress<DownloadProgress>(p =>
@@ -511,9 +641,7 @@ public partial class MainWindow : Window
                 ProgBsp.Value = pct;
                 TxtBspStatus.Text = $"Downloading ASUS BSP 1.367... {pct:F1}% ({p.SpeedMBps:F1} MB/s)";
             });
-
             await DownloadService.DownloadWithResumeAsync(AppConstants.BspUrl, dest, 0, progress, CancellationToken.None);
-            TxtBspStatus.Text = "Verifying ASUS BSP SHA-256...";
             var hash = await DownloadService.ComputeSha256Async(dest, null, CancellationToken.None);
             if (hash.Equals(AppConstants.BspSha256, StringComparison.OrdinalIgnoreCase))
             {
@@ -524,7 +652,6 @@ public partial class MainWindow : Window
             {
                 TxtBspStatus.Text = "ASUS BSP SHA-256 mismatch!";
                 TxtBspStatus.Foreground = (Brush)FindResource("DangerBrush");
-                Log($"ASUS BSP mismatch: expected {AppConstants.BspSha256}, got {hash}");
             }
         }
         catch (Exception ex)
@@ -533,25 +660,33 @@ public partial class MainWindow : Window
             TxtBspStatus.Text = $"Download error: {ex.Message}";
             TxtBspStatus.Foreground = (Brush)FindResource("DangerBrush");
         }
-        finally
-        {
-            BtnDownloadBsp.IsEnabled = true;
-        }
+        finally { BtnDownloadBsp.IsEnabled = true; }
     }
 
     private void BtnExportBundle_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog
-        {
-            Title = "Choose Destination Folder (or FAT32 USB Drive) for Linux Setup Bundle"
-        };
+        var dialog = new OpenFolderDialog { Title = "Choose Destination Folder (or FAT32 USB Drive) for Linux Setup Bundle" };
         if (dialog.ShowDialog() != true) return;
 
-        var target = Path.Combine(dialog.FolderName, "vivobook-fedora-bundle");
-        var opts = CurrentOptions();
-        int count = PrepOperations.ExportLinuxBundle(_projectRoot, target, opts, Log);
-        MessageBox.Show($"Exported {count} file(s) to:\n{target}\n\nSettings baked into 02-fedora-silverblue-setup.sh:\n• Mode: {(opts.FullKernelBuild ? "full (kernel-vivobook)" : "stage1-fast")}\n• EC + s2idle: {(opts.EnableEcSuspend ? "yes" : "no")}\n• Howdy IR: {(opts.EnableHowdy ? "yes" : "no")}\n• Wi-Fi Watchdog: {(opts.EnableWifiWatchdog ? "yes" : "no")}",
+        var target = Path.Combine(dialog.FolderName, "snapdragon-fedora-bundle");
+        int count = PrepOperations.ExportLinuxBundle(_projectRoot, target, CurrentOptions(), Log);
+        var ksText = KickstartGenerator.Generate(_selectedDevice, CurrentAutoConfig(), CurrentOptions());
+        File.WriteAllText(Path.Combine(target, "snapdragon-auto.ks"), ksText, new UTF8Encoding(false));
+        count++;
+
+        MessageBox.Show($"Exported {count} file(s) (including universal setup + Kickstart) to:\n{target}",
             "Bundle Exported", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private async void BtnRebootUefi_Click(object sender, RoutedEventArgs e)
+    {
+        var confirm = MessageBox.Show(
+            $"Reboot straight into UEFI Firmware Settings now?\n\nOnce in UEFI ({_selectedDevice.BiosKey}), go to Security -> disable Secure Boot -> Save & Exit.\n\nSave all open work before confirming!",
+            "Confirm Reboot to UEFI", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (confirm != MessageBoxResult.Yes) return;
+
+        var (ok, msg) = await PrepOperations.RebootToUefiAsync(Log);
+        if (!ok) MessageBox.Show(msg, "UEFI Reboot", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     private void CopyTag_Click(object sender, RoutedEventArgs e)

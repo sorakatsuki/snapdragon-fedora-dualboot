@@ -14,7 +14,10 @@ and the Snapdragon X Elite / `#aarch64-laptops` Linux community.
 | Project | Author(s) | Source | Role in This Repo |
 |---|---|---|---|
 | **vivobook-s15-fedora** | BurninChrome & contributors | https://github.com/BurninChrome/vivobook-s15-fedora | Primary inspiration and Linux bring-up backend: Fedora Silverblue 45 `bootc` image workflow, DT overlays merged into UKI `.dtbauto`, `kernel-vivobook` patch series, ASUS BSP 1.367 firmware extraction metadata, `qcom-hamoa-ec` / `s2idle` safety notes, Howdy IR setup, Wi-Fi watchdog, and `tools/selftest.sh` |
-| **Fedora Snapdragon WoA Install Guide** | Fedora Project, Hans de Goede & contributors | https://fedoraproject.org/wiki/Snapdragon_WoA_Laptop_Install | Official Fedora `aarch64` Snapdragon installation guidance, `releases.json` metadata feed, Stubble `.dtbauto` boot integration, `clk_ignore_unused systemd.tpm2_wait=0` GRUB workarounds, `scmi-cpufreq`, and `qcom-firmware-extract` |
+| **Fedora Snapdragon WoA Install Guide** | Fedora Project, Hans de Goede & contributors | https://fedoraproject.org/wiki/Snapdragon_WoA_Laptop_Install | Official Fedora `aarch64` Snapdragon installation guidance, `releases.json` metadata feed, Stubble `.dtbauto` boot integration, `clk_ignore_unused systemd.tpm2_wait=0` (+ `efi=noruntime arm64.nopauth` on `8cx Gen 3`), `scmi-cpufreq`, and `qcom-firmware-extract` |
+| **Omarchy Linux** | DHH / Basecamp & contributors | https://omarchy.org | UX inspiration for single-form automated installation and `cidata`/Kickstart-style unattended provisioning |
+| **Fedora `lorax` (`mkksiso`) & Anaconda Kickstart** | Fedora Project | https://github.com/weldr/lorax | Automated ISO remastering to embed Kickstart, kernel args, and setup bundles directly into bootable Fedora 45 media |
+| **`qcom-firmware-extract`** | Debian / Ubuntu / Fedora Qualcomm laptop maintainers | https://fedoraproject.org/wiki/Snapdragon_WoA_Laptop_Install | Device model mapping and automated Windows DriverStore firmware extraction for Tier 2 Snapdragon laptops |
 | **Fedora Media Writer** | FedoraQt / Fedora Project | https://github.com/FedoraQt/MediaWriter | Recommended cross-platform USB flashing utility installed/launched via `winget` (`Fedora.FedoraMediaWriter`) |
 
 ## Upstream Snapdragon X Elite & ASUS Vivobook S 15 Contributors
