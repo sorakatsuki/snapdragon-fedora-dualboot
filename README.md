@@ -2,9 +2,19 @@
 
 Windows 11 ARM64 WPF GUI tool, Kickstart generator, WSL2 `mkksiso` ISO remastering pipeline, and universal Linux setup scripts for dual-booting **Fedora 45 (`aarch64`, Silverblue or Workstation)** alongside Windows 11 on **24 Snapdragon Windows-on-ARM laptop profiles** — including full hardware bring-up for the **ASUS Vivobook S 15 (`S5507QAD`)** via [`BurninChrome/vivobook-s15-fedora`](https://github.com/BurninChrome/vivobook-s15-fedora).
 
+> [!IMPORTANT]
+> **Testers Needed:** This tool and its automation scripts have **only been tested on the author's system configuration**:
+> - **Model:** ASUS Vivobook S 15 (`S5507QAD` / `S5507QA_S5507QAD`)
+> - **SoC:** Snapdragon X Elite (`X1E78100`)
+> - **RAM:** 32 GB
+> - **BIOS:** `S5507QAD.368`
+> - **OS:** Windows 11 Pro + Fedora Silverblue 45 (`aarch64`)
+>
+> All other Snapdragon laptop models, RAM/BIOS variants, and **Fedora Workstation 45** setups are **untested**. If you try this on a different configuration, please open an issue or pull request with your results (model, BIOS version, Fedora edition, and output from `03-snapdragon-verify-hardware.sh`).
+
 ## Supported Snapdragon Laptops (24 Profiles)
 
-Auto-detects the local laptop or lets you target any model manually:
+Auto-detects the local laptop or lets you target any model manually. *(Profiles other than `S5507QAD` / 32 GB / BIOS `.368` / Silverblue 45 are based on upstream Fedora/kernel documentation and still need community testing.)*
 
 - **ASUS:** Vivobook S 15 (`S5507QAD`/`S5507QA` X1E — full custom OCI + EC/s2idle + Howdy), Vivobook S 15 (`X1P-42-100` Purwa), Zenbook A14 (`UX3407QA`/`UX3407RA`), Zenbook A16 (`UX3607OA`)
 - **Lenovo:** ThinkPad T14s Gen 6 (**Tier 1**), ThinkPad T14s Gen 7, Yoga Slim 7x (**Tier 1**), ThinkBook 16 Gen 7 QOY, ThinkPad X13s Gen 1 (`8cx Gen 3`, **Tier 1**)
