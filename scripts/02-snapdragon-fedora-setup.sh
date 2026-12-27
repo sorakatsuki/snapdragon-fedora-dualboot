@@ -5,7 +5,7 @@
 # running Fedora 45 (Silverblue or Workstation, aarch64).
 #
 # Auto-detects the laptop via /proc/device-tree/model, compatible string, and DMI:
-#   - ASUS Vivobook S 15 S5507QAD / S5507QA (X1E) on Silverblue -> runs 02-fedora-silverblue-setup.sh
+#   - ASUS Vivobook S 15 S5507QAD / S5507QA (X1E) on Silverblue -> runs 02a-vivobook-s15-silverblue-setup.sh
 #   - All other Snapdragon X Elite / X Plus / 8cx Gen 3 laptops -> configures scmi-cpufreq,
 #     persistent kernel args, and runs qcom-firmware-extract (or guides toolbox on Silverblue).
 
@@ -49,11 +49,11 @@ if [[ "$MODEL" == *"S5507QAD"* || "$MODEL" == *"S5507QA"* || "$COMPAT" == *"x1e8
     if [ "${PREBAKED_OCI:-no}" = "yes" ]; then
         log "This Vivobook S 15 was installed from a pre-baked OCI image!"
         echo "Running hardware verification..."
-        exec bash "$SCRIPT_DIR/03-verify-hardware.sh"
+        exec bash "$SCRIPT_DIR/03-snapdragon-verify-hardware.sh"
     fi
-    if [ "$IS_OSTREE" -eq 1 ] && [ -f "$SCRIPT_DIR/02-fedora-silverblue-setup.sh" ]; then
+    if [ "$IS_OSTREE" -eq 1 ] && [ -f "$SCRIPT_DIR/02a-vivobook-s15-silverblue-setup.sh" ]; then
         log "Routing to Vivobook S 15 Silverblue 45 full bring-up script..."
-        exec bash "$SCRIPT_DIR/02-fedora-silverblue-setup.sh" "$@"
+        exec bash "$SCRIPT_DIR/02a-vivobook-s15-silverblue-setup.sh" "$@"
     fi
 fi
 
@@ -109,4 +109,4 @@ else
 fi
 
 log "Setup complete! Reboot to apply changes, then run:"
-echo "  bash \"$SCRIPT_DIR/03-verify-hardware.sh\""
+echo "  bash \"$SCRIPT_DIR/03-snapdragon-verify-hardware.sh\""

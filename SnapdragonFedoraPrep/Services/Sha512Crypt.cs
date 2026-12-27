@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace VivobookFedoraPrep.Services;
+namespace SnapdragonFedoraPrep.Services;
 
 /// <summary>
 /// Pure managed implementation of Ulrich Drepper's SHA-512 crypt ($6$) algorithm

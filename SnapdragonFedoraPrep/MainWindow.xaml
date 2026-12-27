@@ -1,4 +1,4 @@
-<Window x:Class="VivobookFedoraPrep.MainWindow"
+<Window x:Class="SnapdragonFedoraPrep.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Snapdragon WoA — Fedora 45 Auto-Installer"
@@ -415,7 +415,7 @@
                         <StackPanel>
                             <TextBlock Text="EXPORT UNIVERSAL LINUX SETUP BUNDLE" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
                             <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,12"
-                                       Text="Writes 02-snapdragon-fedora-setup.sh (universal auto-detect), 02-fedora-silverblue-setup.sh (Vivobook S5507QAD), 03-verify-hardware.sh, snapdragon-auto.ks, MANUAL-STEPS-CHEATSHEET.md, and any staged firmware/BSP (strict Unix LF endings)."/>
+                                       Text="Writes 02-snapdragon-fedora-setup.sh (universal auto-detect), 02a-vivobook-s15-silverblue-setup.sh (Vivobook S5507QAD), 03-snapdragon-verify-hardware.sh, snapdragon-auto.ks, MANUAL-STEPS-CHEATSHEET.md, and any staged firmware/BSP (strict Unix LF endings)."/>
                             <Button Content="Choose Destination Folder &amp; Export Bundle" Style="{StaticResource AccentButton}"
                                     HorizontalAlignment="Left" Click="BtnExportBundle_Click"/>
                         </StackPanel>

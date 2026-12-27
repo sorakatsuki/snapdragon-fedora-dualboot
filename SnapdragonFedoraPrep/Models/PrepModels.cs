@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace VivobookFedoraPrep.Models;
+namespace SnapdragonFedoraPrep.Models;
 
 public enum FedoraEdition
 {
@@ -36,7 +36,7 @@ public static class AppConstants
 
     public const string GrubKargs = "clk_ignore_unused systemd.tpm2_wait=0";
     public const string SetupCmd = "bash 02-snapdragon-fedora-setup.sh";
-    public const string VerifyCmd = "bash 03-verify-hardware.sh";
+    public const string VerifyCmd = "bash 03-snapdragon-verify-hardware.sh";
     public const string HowdyCmd = "cd ~/vivobook-s15-fedora && sudo userspace/howdy/install-howdy.sh add \"$USER\" && sudo userspace/howdy/install-howdy.sh test-cam && sudo userspace/howdy/install-howdy.sh pam";
 
     public const int MinFedoraGB = 80;
@@ -164,7 +164,7 @@ public static class ProjectPaths
         for (int i = 0; i < 6 && dir != null; i++)
         {
             if (Directory.Exists(Path.Combine(dir.FullName, "scripts")) &&
-                File.Exists(Path.Combine(dir.FullName, "scripts", "02-fedora-silverblue-setup.sh")))
+                File.Exists(Path.Combine(dir.FullName, "scripts", "02-snapdragon-fedora-setup.sh")))
             {
                 return dir.FullName;
             }

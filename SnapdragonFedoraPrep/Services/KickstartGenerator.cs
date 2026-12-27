@@ -1,7 +1,7 @@
 using System.Text;
-using VivobookFedoraPrep.Models;
+using SnapdragonFedoraPrep.Models;
 
-namespace VivobookFedoraPrep.Services;
+namespace SnapdragonFedoraPrep.Services;
 
 public static class KickstartGenerator
 {
@@ -203,7 +203,7 @@ echo ""ostreecontainer --url=$OCI_PATH --transport=oci-archive --no-signature-ve
             sb.AppendLine($"cat > /home/{user}/snapdragon-setup/FIRST-BOOT-README.txt <<'EOF'");
             sb.AppendLine($"Device: {device.Vendor} {device.DisplayName} ({device.SoC})");
             sb.AppendLine($"Run:    bash ~/snapdragon-setup/02-snapdragon-fedora-setup.sh");
-            sb.AppendLine($"Verify: bash ~/snapdragon-setup/03-verify-hardware.sh");
+            sb.AppendLine($"Verify: bash ~/snapdragon-setup/03-snapdragon-verify-hardware.sh");
             sb.AppendLine("EOF");
             sb.AppendLine($"chown {user}:{user} /home/{user}/snapdragon-setup/FIRST-BOOT-README.txt 2>/dev/null || true");
         }

@@ -3,9 +3,9 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
-using VivobookFedoraPrep.Models;
+using SnapdragonFedoraPrep.Models;
 
-namespace VivobookFedoraPrep.Services;
+namespace SnapdragonFedoraPrep.Services;
 
 public sealed record DownloadProgress(long BytesReceived, long TotalBytes, double SpeedMBps);
 

@@ -6,12 +6,12 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>VivobookFedoraPrep</AssemblyName>
-    <RootNamespace>VivobookFedoraPrep</RootNamespace>
-    <Title>Vivobook S 15 Fedora Silverblue 45 Prep Tool</Title>
+    <AssemblyName>SnapdragonFedoraPrep</AssemblyName>
+    <RootNamespace>SnapdragonFedoraPrep</RootNamespace>
+    <Title>Snapdragon WoA Fedora 45 Auto-Installer</Title>
     <Version>1.0.0</Version>
     <Company>Community Tool</Company>
-    <Description>Windows 11 ARM64 dual-boot preparation utility for ASUS Vivobook S 15 (S5507QAD) + Fedora Silverblue 45</Description>
+    <Description>Windows 11 ARM64 automated dual-boot preparation utility for Snapdragon X Elite / X Plus / 8cx Gen 3 laptops + Fedora 45</Description>
     <RuntimeIdentifier>win-arm64</RuntimeIdentifier>
   </PropertyGroup>
 

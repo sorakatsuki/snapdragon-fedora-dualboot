@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
     Windows 11 pre-flight audit and preparation helper for dual-booting
-    Fedora Silverblue 45 (aarch64) on ASUS Vivobook S 15 (S5507QAD).
+    Fedora 45 (aarch64, Silverblue or Workstation) on Snapdragon Windows-on-ARM laptops.
 
 .DESCRIPTION
     Safe by default (-CheckOnly). Destructive disk shrinking requires elevation,
@@ -9,10 +9,10 @@
     Never modifies EFI, Recovery, MYASUS, or wipes any USB drive automatically.
 
 .EXAMPLE
-    .\01-windows-preflight-and-prep.ps1 -CheckOnly
-    .\01-windows-preflight-and-prep.ps1 -DownloadIso -StageFirmware
-    .\01-windows-preflight-and-prep.ps1 -DownloadBsp -ExportBundle "E:\vivobook-fedora"
-    .\01-windows-preflight-and-prep.ps1 -ShrinkCGB 150
+    .\01-snapdragon-windows-prep.ps1 -CheckOnly
+    .\01-snapdragon-windows-prep.ps1 -DownloadIso -StageFirmware
+    .\01-snapdragon-windows-prep.ps1 -DownloadBsp -ExportBundle "E:\vivobook-fedora"
+    .\01-snapdragon-windows-prep.ps1 -ShrinkCGB 150
 #>
 [CmdletBinding()]
 param(
@@ -74,7 +74,7 @@ function Write-Section([string]$Title) {
 
 function Get-Fedora45Metadata {
     try {
-        $rels = Invoke-RestMethod -Uri "https://fedoraproject.org/releases.json" -Headers @{ "User-Agent" = "VivobookFedoraPrep" } -TimeoutSec 15
+        $rels = Invoke-RestMethod -Uri "https://fedoraproject.org/releases.json" -Headers @{ "User-Agent" = "SnapdragonFedoraPrep" } -TimeoutSec 15
         $match = $rels | Where-Object {
             $_.version -eq "45" -and $_.arch -eq "aarch64" -and $_.variant -eq "Silverblue" -and $_.link -match '\.iso$'
         } | Select-Object -First 1
@@ -112,8 +112,8 @@ function Invoke-Audit {
     Write-Host "  Arch:         $env:PROCESSOR_ARCHITECTURE"
     Write-Host "  Admin:        $isAdmin"
 
-    if ($cs.Model -notmatch "S5507") {
-        Write-Warning "Model '$($cs.Model)' does not contain 'S5507'. Scripts are tuned for S5507QAD."
+    if ($cpu.Name -notmatch "Snapdragon|Oryon|8cx") {
+        Write-Warning "CPU '$($cpu.Name)' may not be a Snapdragon Windows-on-ARM processor."
     }
 
     # Secure Boot (admin only)
@@ -348,19 +348,19 @@ function Invoke-Export([string]$DestDir) {
     Write-Section "Export Linux Transfer Bundle -> $DestDir"
     New-Item -ItemType Directory -Force -Path $DestDir | Out-Null
 
-    # Export customized 02-fedora-silverblue-setup.sh with LF line endings
-    $srcSetup = Join-Path $ScriptDir "02-fedora-silverblue-setup.sh"
+    # Export customized 02a-vivobook-s15-silverblue-setup.sh with LF line endings
+    $srcSetup = Join-Path $ScriptDir "02a-vivobook-s15-silverblue-setup.sh"
     $content = [IO.File]::ReadAllText($srcSetup).Replace("`r`n", "`n")
     $content = $content -replace 'MODE="full"', "MODE=`"$SetupMode`""
     $content = $content -replace 'EC_MODE="yes"', "EC_MODE=`"$EcMode`""
     $content = $content -replace 'HOWDY_MODE="yes"', "HOWDY_MODE=`"$HowdyMode`""
     $content = $content -replace 'WIFI_MODE="yes"', "WIFI_MODE=`"$WifiMode`""
-    [IO.File]::WriteAllText((Join-Path $DestDir "02-fedora-silverblue-setup.sh"), $content, (New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText((Join-Path $DestDir "02a-vivobook-s15-silverblue-setup.sh"), $content, (New-Object Text.UTF8Encoding($false)))
 
     # Copy verify script (LF)
-    $srcVerify = Join-Path $ScriptDir "03-verify-hardware.sh"
+    $srcVerify = Join-Path $ScriptDir "03-snapdragon-verify-hardware.sh"
     $vContent = [IO.File]::ReadAllText($srcVerify).Replace("`r`n", "`n")
-    [IO.File]::WriteAllText((Join-Path $DestDir "03-verify-hardware.sh"), $vContent, (New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText((Join-Path $DestDir "03-snapdragon-verify-hardware.sh"), $vContent, (New-Object Text.UTF8Encoding($false)))
 
     # Copy cheat sheet
     $csPath = Join-Path $ProjectRoot "MANUAL-STEPS-CHEATSHEET.md"

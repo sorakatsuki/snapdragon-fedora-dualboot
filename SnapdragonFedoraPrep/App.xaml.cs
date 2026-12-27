@@ -2,10 +2,10 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
-using VivobookFedoraPrep.Models;
-using VivobookFedoraPrep.Services;
+using SnapdragonFedoraPrep.Models;
+using SnapdragonFedoraPrep.Services;
 
-namespace VivobookFedoraPrep;
+namespace SnapdragonFedoraPrep;
 
 public partial class App : Application
 {
@@ -111,7 +111,7 @@ public partial class App : Application
             try
             {
                 exportedCount = PrepOperations.ExportLinuxBundle(root, tempExport, new SetupOptions(), _ => { });
-                var exportedScript = File.ReadAllText(Path.Combine(tempExport, "02-fedora-silverblue-setup.sh"));
+                var exportedScript = File.ReadAllText(Path.Combine(tempExport, "02a-vivobook-s15-silverblue-setup.sh"));
                 lfVerified = !exportedScript.Contains('\r') &&
                              exportedScript.Contains("EC_MODE=\"yes\"") &&
                              File.Exists(Path.Combine(tempExport, "02-snapdragon-fedora-setup.sh"));

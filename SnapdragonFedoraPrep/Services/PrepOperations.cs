@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
-using VivobookFedoraPrep.Models;
+using SnapdragonFedoraPrep.Models;
 
-namespace VivobookFedoraPrep.Services;
+namespace SnapdragonFedoraPrep.Services;
 
 public static class PrepOperations
 {
@@ -130,15 +130,15 @@ Write-Output ""Shrunk C: by {shrinkGB} GB successfully.""
         var utf8NoBom = new UTF8Encoding(false);
         int fileCount = 0;
 
-        // Customized 02-fedora-silverblue-setup.sh (LF only)
-        var setupSrc = Path.Combine(scriptsDir, "02-fedora-silverblue-setup.sh");
+        // Customized 02a-vivobook-s15-silverblue-setup.sh (LF only)
+        var setupSrc = Path.Combine(scriptsDir, "02a-vivobook-s15-silverblue-setup.sh");
         var setupText = File.ReadAllText(setupSrc).Replace("\r\n", "\n");
         setupText = setupText.Replace("MODE=\"full\"", $"MODE=\"{(options.FullKernelBuild ? "full" : "stage1")}\"");
         setupText = setupText.Replace("EC_MODE=\"yes\"", $"EC_MODE=\"{(options.EnableEcSuspend ? "yes" : "no")}\"");
         setupText = setupText.Replace("HOWDY_MODE=\"yes\"", $"HOWDY_MODE=\"{(options.EnableHowdy ? "yes" : "no")}\"");
         setupText = setupText.Replace("WIFI_MODE=\"yes\"", $"WIFI_MODE=\"{(options.EnableWifiWatchdog ? "yes" : "no")}\"");
-        File.WriteAllText(Path.Combine(destDir, "02-fedora-silverblue-setup.sh"), setupText, utf8NoBom);
-        log($"Wrote customized 02-fedora-silverblue-setup.sh (LF, mode={(options.FullKernelBuild ? "full" : "stage1")}, ec={(options.EnableEcSuspend ? "yes" : "no")})");
+        File.WriteAllText(Path.Combine(destDir, "02a-vivobook-s15-silverblue-setup.sh"), setupText, utf8NoBom);
+        log($"Wrote customized 02a-vivobook-s15-silverblue-setup.sh (LF, mode={(options.FullKernelBuild ? "full" : "stage1")}, ec={(options.EnableEcSuspend ? "yes" : "no")})");
         fileCount++;
 
         // Universal Snapdragon setup script (LF only)
@@ -150,10 +150,10 @@ Write-Output ""Shrunk C: by {shrinkGB} GB successfully.""
             fileCount++;
         }
 
-        // 03-verify-hardware.sh (LF only)
-        var verifySrc = Path.Combine(scriptsDir, "03-verify-hardware.sh");
+        // 03-snapdragon-verify-hardware.sh (LF only)
+        var verifySrc = Path.Combine(scriptsDir, "03-snapdragon-verify-hardware.sh");
         var verifyText = File.ReadAllText(verifySrc).Replace("\r\n", "\n");
-        File.WriteAllText(Path.Combine(destDir, "03-verify-hardware.sh"), verifyText, utf8NoBom);
+        File.WriteAllText(Path.Combine(destDir, "03-snapdragon-verify-hardware.sh"), verifyText, utf8NoBom);
         fileCount++;
 
         // Cheat sheet

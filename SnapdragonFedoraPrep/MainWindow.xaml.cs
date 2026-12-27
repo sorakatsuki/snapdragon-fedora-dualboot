@@ -7,10 +7,10 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Microsoft.Win32;
-using VivobookFedoraPrep.Models;
-using VivobookFedoraPrep.Services;
+using SnapdragonFedoraPrep.Models;
+using SnapdragonFedoraPrep.Services;
 
-namespace VivobookFedoraPrep;
+namespace SnapdragonFedoraPrep;
 
 public partial class MainWindow : Window
 {

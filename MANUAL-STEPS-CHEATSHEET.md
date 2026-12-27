@@ -1,6 +1,6 @@
 # Manual Dual-Boot Cheat Sheet — Snapdragon WoA + Fedora 45
 
-When using the **Custom Auto-Boot ISO** built inside `VivobookFedoraPrep.exe` (via WSL2 `mkksiso`), **GRUB editing and Anaconda user/locale/Wi-Fi prompts are already automated**. Only UEFI Secure Boot and booting the USB remain manual.
+When using the **Custom Auto-Boot ISO** built inside `SnapdragonFedoraPrep.exe` (via WSL2 `mkksiso`), **GRUB editing and Anaconda user/locale/Wi-Fi prompts are already automated**. Only UEFI Secure Boot and booting the USB remain manual.
 
 ## 0. Before Rebooting (Verify in Windows)
 - [ ] **BitLocker** is **OFF** on `C:`.
@@ -33,11 +33,11 @@ When using the **Custom Auto-Boot ISO** built inside `VivobookFedoraPrep.exe` (v
 - **Full Unattended Free-Space mode:** Automatically preserves Windows `C:`, EFI (`--noformat`), Recovery, and OEM partitions and installs into unallocated space.
 - **Safe Confirm Disk mode:** Confirm only the unallocated free space in Anaconda (never format Windows `C:` or EFI).
 - After rebooting into Fedora:
-  - **Pre-baked Vivobook S 15 OCI:** Already has full hardware working! Verify with `bash ~/snapdragon-setup/03-verify-hardware.sh`.
+  - **Pre-baked Vivobook S 15 OCI:** Already has full hardware working! Verify with `bash ~/snapdragon-setup/03-snapdragon-verify-hardware.sh`.
   - **All other Snapdragon laptops / stock ISO:** Run:
     ```bash
     bash ~/snapdragon-setup/02-snapdragon-fedora-setup.sh
-    bash ~/snapdragon-setup/03-verify-hardware.sh
+    bash ~/snapdragon-setup/03-snapdragon-verify-hardware.sh
     ```
   - **Optional Howdy IR face login (`S5507QAD`):**
     ```bash

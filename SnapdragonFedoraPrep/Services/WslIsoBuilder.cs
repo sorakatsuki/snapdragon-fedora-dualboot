@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
-using VivobookFedoraPrep.Models;
+using SnapdragonFedoraPrep.Models;
 
-namespace VivobookFedoraPrep.Services;
+namespace SnapdragonFedoraPrep.Services;
 
 public static class WslIsoBuilder
 {
@@ -67,7 +67,7 @@ public static class WslIsoBuilder
     {
         var outIsoName = $"Fedora-45-{device.Id}-Auto.iso";
         var outIsoPath = Path.Combine(projectRoot, "iso", outIsoName);
-        var scriptWin = Path.Combine(projectRoot, "scripts", "build-omarchy-iso-wsl.sh");
+        var scriptWin = Path.Combine(projectRoot, "scripts", "build-snapdragon-auto-iso-wsl.sh");
         var bspWin = Path.Combine(projectRoot, "bsp", AppConstants.BspFileName);
 
         var args = new StringBuilder();

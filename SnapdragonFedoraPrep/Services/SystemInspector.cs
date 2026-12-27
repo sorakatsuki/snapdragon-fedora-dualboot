@@ -4,9 +4,9 @@ using System.Management;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Microsoft.Win32;
-using VivobookFedoraPrep.Models;
+using SnapdragonFedoraPrep.Models;
 
-namespace VivobookFedoraPrep.Services;
+namespace SnapdragonFedoraPrep.Services;
 
 public static class SystemInspector
 {

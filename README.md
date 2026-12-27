@@ -18,29 +18,29 @@ Auto-detects the local laptop or lets you target any model manually:
 ## Omarchy-Style Automation Features
 
 - **Single-form Kickstart generator (`snapdragon-auto.ks`):** Name, username, locally SHA-512 hashed password (`$6$`, pure C# verified byte-for-byte against `openssl passwd -6`), hostname, timezone, keyboard, optional Wi-Fi SSID/PSK, LUKS2 encryption, and Safe Confirm vs. Full Unattended free-space dual-boot (**never emits `clearpart`** — Windows `C:`, EFI, Recovery, and OEM partitions stay intact).
-- **Automated ISO remastering via WSL2 (`scripts/build-omarchy-iso-wsl.sh`):** Uses Fedora's official `lorax`/`mkksiso` inside a throwaway `fedora:45` container to bake Kickstart + device-specific GRUB kernel args (`clk_ignore_unused systemd.tpm2_wait=0`, plus `efi=noruntime arm64.nopauth` on `8cx Gen 3`) directly into `iso/Fedora-45-<device>-Auto.iso` — eliminating manual GRUB `e` editing.
+- **Automated ISO remastering via WSL2 (`scripts/build-snapdragon-auto-iso-wsl.sh`):** Uses Fedora's official `lorax`/`mkksiso` inside a throwaway `fedora:45` container to bake Kickstart + device-specific GRUB kernel args (`clk_ignore_unused systemd.tpm2_wait=0`, plus `efi=noruntime arm64.nopauth` on `8cx Gen 3`) directly into `iso/Fedora-45-<device>-Auto.iso` — eliminating manual GRUB `e` editing.
 - **Optional Vivobook S 15 S5507QAD OCI Pre-Bake:** Compiles `kernel-vivobook` + builds the Silverblue 45 OCI image inside WSL2 *before* rebooting so Boot #1 has complete hardware working (automatically splits >3.8 GB archives into `oemdrv-payload/` for an `OEMDRV` USB partition).
 - **1-Click UEFI Reboot Shortcut:** Guarded `shutdown /r /fw /t 0` button to jump straight into UEFI settings to disable Secure Boot.
-- **Universal Linux scripts:** `02-snapdragon-fedora-setup.sh` auto-detects the laptop and routes `S5507QAD`/`S5507QA` (X1E) to `02-fedora-silverblue-setup.sh` and all other models to `scmi-cpufreq` + persistent kernel args + `qcom-firmware-extract`.
+- **Universal Linux scripts:** `02-snapdragon-fedora-setup.sh` auto-detects the laptop and routes `S5507QAD`/`S5507QA` (X1E) to `02a-vivobook-s15-silverblue-setup.sh` and all other models to `scmi-cpufreq` + persistent kernel args + `qcom-firmware-extract`.
 
 ## Contents
 
 | Path | Description |
 |---|---|
-| `VivobookFedoraPrep\` | Source code for the `.NET 9` WPF ARM64 6-step GUI app |
-| `scripts\build-omarchy-iso-wsl.sh` | WSL2 ARM64 `lorax`/`mkksiso` ISO remastering + optional Vivobook OCI pre-bake |
-| `scripts\01-windows-preflight-and-prep.ps1` | Standalone PowerShell CLI pre-flight & prep helper |
+| `SnapdragonFedoraPrep\` | Source code for the `.NET 9` WPF ARM64 6-step GUI app |
+| `scripts\build-snapdragon-auto-iso-wsl.sh` | WSL2 ARM64 `lorax`/`mkksiso` ISO remastering + optional Vivobook OCI pre-bake |
+| `scripts\01-snapdragon-windows-prep.ps1` | Standalone PowerShell CLI pre-flight & prep helper |
 | `scripts\02-snapdragon-fedora-setup.sh` | Universal post-install setup script for all Snapdragon X / 8cx laptops |
-| `scripts\02-fedora-silverblue-setup.sh` | Dedicated `S5507QAD` Silverblue 45 + `BurninChrome/vivobook-s15-fedora` setup |
-| `scripts\03-verify-hardware.sh` | Universal post-reboot hardware verification |
+| `scripts\02a-vivobook-s15-silverblue-setup.sh` | Dedicated `S5507QAD` Silverblue 45 + `BurninChrome/vivobook-s15-fedora` setup |
+| `scripts\03-snapdragon-verify-hardware.sh` | Universal post-reboot hardware verification |
 | `MANUAL-STEPS-CHEATSHEET.md` | Quick reference for UEFI, USB boot, and recovery |
 | `CREDITS.md` | Full attribution for upstream projects and contributors |
 
 ## Building from Source
 
 ```powershell
-dotnet publish VivobookFedoraPrep\VivobookFedoraPrep.csproj -c Release -r win-arm64 --self-contained false -p:PublishSingleFile=true -o dist
-dist\VivobookFedoraPrep.exe --self-test
+dotnet publish SnapdragonFedoraPrep\SnapdragonFedoraPrep.csproj -c Release -r win-arm64 --self-contained false -p:PublishSingleFile=true -o dist
+dist\SnapdragonFedoraPrep.exe --self-test
 ```
 
 ## Credits & Acknowledgements

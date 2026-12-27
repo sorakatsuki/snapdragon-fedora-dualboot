@@ -8,7 +8,7 @@
 # Defaults match user configuration: Full kernel build + EC/s2idle ON + Howdy ON + Wi-Fi watchdog ON.
 #
 # Usage:
-#   bash 02-fedora-silverblue-setup.sh [options]
+#   bash 02a-vivobook-s15-silverblue-setup.sh [options]
 #
 # Options:
 #   --full                 Build kernel-vivobook + complete Silverblue image (default)
@@ -318,7 +318,7 @@ fi
 log "Complete!"
 echo "Next steps after reboot:"
 echo "  1. Reboot into the new deployment (stock Silverblue remains in GRUB as fallback / 'sudo bootc rollback')."
-echo "  2. Run verification:  bash \"$SCRIPT_DIR/03-verify-hardware.sh\""
+echo "  2. Run verification:  bash \"$SCRIPT_DIR/03-snapdragon-verify-hardware.sh\""
 if [ "$HOWDY_MODE" = "yes" ]; then
     echo "  3. Optional Howdy IR face login enrollment:"
     echo "       cd \"$REPO_DIR\""

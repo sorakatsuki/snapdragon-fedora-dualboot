@@ -11,9 +11,8 @@ firmware-backup/
 
 # Build outputs & IDE files
 dist/
-dist-updated/
-VivobookFedoraPrep/bin/
-VivobookFedoraPrep/obj/
+SnapdragonFedoraPrep/bin/
+SnapdragonFedoraPrep/obj/
 *.pdb
 *.user
 *.suo

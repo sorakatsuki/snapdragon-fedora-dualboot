@@ -1,4 +1,4 @@
-namespace VivobookFedoraPrep.Models;
+namespace SnapdragonFedoraPrep.Models;
 
 public enum SoCFamily
 {
