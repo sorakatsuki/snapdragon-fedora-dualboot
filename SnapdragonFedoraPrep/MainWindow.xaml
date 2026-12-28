@@ -244,9 +244,9 @@
                     </Border>
                 </StackPanel>
 
-                <!-- STEP 3: OMARCHY AUTO-INSTALL CONFIG -->
+                <!-- STEP 3: AUTO-INSTALL CONFIG -->
                 <StackPanel x:Name="PanelAutoConfig" Visibility="Collapsed">
-                    <TextBlock Text="Omarchy-Style Automated Install Config" FontSize="22" FontWeight="SemiBold"/>
+                    <TextBlock Text="Automated Install Config" FontSize="22" FontWeight="SemiBold"/>
                     <TextBlock Text="Answer setup questions once here. Passwords are hashed locally with SHA-512 ($6$) into a Fedora Kickstart file."
                                FontSize="13" Foreground="{StaticResource TextSecondary}" Margin="0,3,0,16"/>
 
@@ -329,7 +329,7 @@
 
                 <!-- STEP 4: ISO & AUTO-ISO BUILDER -->
                 <StackPanel x:Name="PanelIso" Visibility="Collapsed">
-                    <TextBlock Text="ISO Download &amp; Omarchy Auto-ISO Builder (WSL2)" FontSize="22" FontWeight="SemiBold"/>
+                    <TextBlock Text="ISO Download &amp; Auto-ISO Builder (WSL2)" FontSize="22" FontWeight="SemiBold"/>
                     <TextBlock Text="Download the official Fedora 45 aarch64 ISO and remaster it with Kickstart + device kernel args using WSL2."
                                FontSize="13" Foreground="{StaticResource TextSecondary}" Margin="0,3,0,16"/>
 
@@ -367,7 +367,7 @@
                             </DockPanel>
 
                             <CheckBox x:Name="ChkUsbIncludeKs" IsChecked="False" Margin="0,0,0,8"
-                                      Content="Include Omarchy Kickstart (snapdragon-auto.ks) on USB root — enables unattended install directly without WSL2!"/>
+                                      Content="Include Kickstart (snapdragon-auto.ks) on USB root — enables unattended install directly without WSL2!"/>
 
                             <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource WarnBrush}" Margin="0,0,0,10"
                                        Text="Boot tip: Plug the USB stick into a USB-A port (not USB-C) on Snapdragon X laptops to avoid the early-boot USB-C disconnect bug."/>

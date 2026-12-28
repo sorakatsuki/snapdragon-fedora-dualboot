@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 using System.Text;
 using SnapdragonFedoraPrep.Models;
 
@@ -29,7 +30,7 @@ public static class KickstartGenerator
         bool useLuks = config.EnableLuks && !string.IsNullOrEmpty(config.LuksPassphrase);
 
         sb.AppendLine("# SPDX-License-Identifier: MIT");
-        sb.AppendLine($"# Auto-generated Omarchy-style Fedora 45 Kickstart for {device.Vendor} {device.DisplayName}");
+        sb.AppendLine($"# Auto-generated Fedora 45 Kickstart for {device.Vendor} {device.DisplayName}");
         sb.AppendLine($"# SoC: {device.SoC} | Edition: {config.Edition} | Tier: {device.FirmwareTierBadge}");
         sb.AppendLine("# SAFETY: Never emits 'clearpart' — Windows C:, EFI, Recovery, and OEM partitions are preserved.");
         sb.AppendLine();

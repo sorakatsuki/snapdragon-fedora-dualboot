@@ -82,4 +82,4 @@ See [CREDITS.md](CREDITS.md) for the complete list of authors, links, and licens
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Unofficial community tool; no ASUS, Qualcomm, Microsoft, or Fedora binaries are redistributed.
+MIT — see [LICENSE](LICENSE). Bundled `.NET` NuGet dependency notices, the public-domain SHA-512 crypt specification, and external runtime component licenses are documented in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Unofficial community tool; no ASUS, Qualcomm, Microsoft, or Fedora binaries are redistributed.

@@ -1,4 +1,5 @@
-﻿<#
+# SPDX-License-Identifier: MIT
+<#
 .SYNOPSIS
     Windows 11 pre-flight audit and preparation helper for dual-booting
     Fedora 45 (aarch64, Silverblue or Workstation) on Snapdragon Windows-on-ARM laptops.
@@ -416,7 +417,7 @@ function Invoke-EnsureDtbLoaderKernel([string]$UsbRoot) {
     $initrdPath = Join-Path $UsbRoot "images\pxeboot\initrd.img"
     $dtbCount = Get-PeDtbAutoCount $vmlinuzPath
     if ($dtbCount -gt 0) {
-        Write-Host "[OK] vmlinuz already embeds Stubble .dtbauto sections ($dtbCount) — no swap needed." -ForegroundColor Green
+        Write-Host "[OK] vmlinuz already embeds Stubble .dtbauto sections ($dtbCount) -- no swap needed." -ForegroundColor Green
         return
     }
     if ($dtbCount -lt 0) {

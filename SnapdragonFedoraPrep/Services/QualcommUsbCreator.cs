@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -143,7 +144,7 @@ public static class QualcommUsbCreator
             ksPath = Path.Combine(tempDir, "snapdragon-auto.ks");
             var ksText = KickstartGenerator.Generate(device, autoConfig, setupOptions);
             File.WriteAllText(ksPath, ksText, new UTF8Encoding(false));
-            log("Staged Omarchy Kickstart (snapdragon-auto.ks) for FAT32 USB root.");
+            log("Staged Kickstart (snapdragon-auto.ks) for FAT32 USB root.");
         }
 
         var logPath = Path.Combine(tempDir, "usb-create.log");
@@ -197,7 +198,7 @@ try {{
     }}
 
     $sizeMB = [math]::Floor($disk.Size / 1MB)
-    Write-Host ""Target: Disk $DiskNumber — $($disk.FriendlyName) ($sizeMB MB)"" -ForegroundColor Yellow
+    Write-Host ""Target: Disk $DiskNumber - $($disk.FriendlyName) ($sizeMB MB)"" -ForegroundColor Yellow
 
     if ($sizeMB -gt 16600) {{
         $partLine = 'create partition primary size=16384'
@@ -255,7 +256,7 @@ try {{
     $initrdPath = Join-Path $usbRoot 'images\pxeboot\initrd.img'
     $dtbCount = Get-PeDtbAutoCount $vmlinuzPath
     if ($dtbCount -gt 0) {{
-        Write-Host ""  [OK] vmlinuz already embeds Stubble .dtbauto sections ($dtbCount) — no swap needed."" -ForegroundColor Green
+        Write-Host ""  [OK] vmlinuz already embeds Stubble .dtbauto sections ($dtbCount) -- no swap needed."" -ForegroundColor Green
     }} elseif ($dtbCount -eq 0) {{
         Write-Warning 'ISO shipped plain kernel-core vmlinuz (0 .dtbauto sections), which causes Snapdragon X laptops to black-screen and reboot.'
         Write-Host 'Detecting exact kernel version from initrd.img...' -ForegroundColor Cyan

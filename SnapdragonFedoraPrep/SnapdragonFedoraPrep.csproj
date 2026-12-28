@@ -11,6 +11,8 @@
     <Title>Snapdragon WoA Fedora 45 Auto-Installer</Title>
     <Version>1.0.0</Version>
     <Company>Community Tool</Company>
+    <Copyright>Copyright (c) 2026 Alben Cheung</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Description>Windows 11 ARM64 automated dual-boot preparation utility for Snapdragon X Elite / X Plus / 8cx Gen 3 laptops + Fedora 45</Description>
     <RuntimeIdentifier>win-arm64</RuntimeIdentifier>
   </PropertyGroup>

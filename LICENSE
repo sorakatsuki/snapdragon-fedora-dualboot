@@ -19,11 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Notice: This repository contains only community preparation scripts, source code
-for the Windows 11 ARM64 WPF utility, and documentation. It does not distribute
-any ASUS or Qualcomm proprietary firmware, BIOS images, Windows drivers, or
-Fedora ISO images. Third-party projects referenced or used at runtime keep
-their own respective licenses; see CREDITS.md for full attribution.

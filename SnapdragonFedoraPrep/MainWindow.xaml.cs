@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -372,9 +373,7 @@ public partial class MainWindow : Window
         var bodyText =
             "Primary Inspiration & Backends\n" +
             "• BurninChrome/vivobook-s15-fedora (Silverblue 45 bootc, DT overlays, kernel-vivobook, EC/s2idle, Howdy)\n" +
-            "  https://github.com/BurninChrome/vivobook-s15-fedora\n" +
-            "• Omarchy Linux (DHH / Basecamp — inspiration for single-form & cidata/Kickstart unattended install UX)\n" +
-            "  https://omarchy.org\n\n" +
+            "  https://github.com/BurninChrome/vivobook-s15-fedora\n\n" +
             "Fedora Project & Automated ISO Tooling\n" +
             "• Snapdragon WoA Laptop Install Guide (Hans de Goede & contributors), Stubble .dtbauto, releases.json\n" +
             "  https://fedoraproject.org/wiki/Snapdragon_WoA_Laptop_Install\n" +
@@ -656,7 +655,7 @@ public partial class MainWindow : Window
             $"• {Path.GetFileName(isoPath)}\n" +
             $"• Patched EFI\\BOOT\\grub.cfg ({_selectedDevice.KernelArgs})\n" +
             $"• snapdragon-setup\\ Linux scripts" +
-            (includeKs ? "\n• snapdragon-auto.ks (Omarchy Kickstart auto-install)" : "") +
+            (includeKs ? "\n• snapdragon-auto.ks (Kickstart auto-install)" : "") +
             "\n\nProceed?",
             "Confirm Erase & Create Qualcomm Bootable USB",
             MessageBoxButton.YesNo,

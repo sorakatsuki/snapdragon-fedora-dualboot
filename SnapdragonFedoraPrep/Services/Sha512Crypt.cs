@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: MIT
 using System.Security.Cryptography;
 using System.Text;
 
 namespace SnapdragonFedoraPrep.Services;
 
 /// <summary>
-/// Pure managed implementation of Ulrich Drepper's SHA-512 crypt ($6$) algorithm
+/// Pure managed clean-room implementation of Ulrich Drepper's SHA-512 crypt ($6$) specification
+/// (Public Domain: https://www.akkadia.org/drepper/SHA-crypt.txt)
 /// so Fedora Kickstart passwords can be hashed offline on Windows without WSL2.
 /// Matches `openssl passwd -6 -salt &lt;salt&gt; &lt;password&gt;` byte-for-byte.
 /// </summary>
