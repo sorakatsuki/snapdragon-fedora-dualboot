@@ -31,8 +31,8 @@ public sealed class SnapdragonDeviceProfile
     public string Notes { get; init; } = "";
 
     public string KernelArgs => SoCFamily == SoCFamily.Snapdragon8cxGen3
-        ? "clk_ignore_unused systemd.tpm2_wait=0 efi=noruntime arm64.nopauth"
-        : "clk_ignore_unused systemd.tpm2_wait=0";
+        ? "clk_ignore_unused pd_ignore_unused systemd.tpm2_wait=0 efi=noruntime arm64.nopauth"
+        : "clk_ignore_unused pd_ignore_unused systemd.tpm2_wait=0";
 
     public string FirmwareTierBadge => FirmwareTier switch
     {

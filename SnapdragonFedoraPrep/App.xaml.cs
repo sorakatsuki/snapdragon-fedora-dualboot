@@ -91,7 +91,7 @@ public partial class App : Application
 
             bool ksVivoOk = !HasClearpartDirective(ksVivo) && !ksVivo.Contains('\r') &&
                             ksVivo.Contains("ostreecontainer") &&
-                            ksVivo.Contains("clk_ignore_unused systemd.tpm2_wait=0") &&
+                            ksVivo.Contains("clk_ignore_unused pd_ignore_unused systemd.tpm2_wait=0") &&
                             ksVivo.Contains("--luks-version=luks2") &&
                             ksVivo.Contains(testCrypt);
 
@@ -117,18 +117,49 @@ public partial class App : Application
 
             var patchedSb = QualcommUsbCreator.PatchGrubCfgForFat32(
                 sampleGrub, "FEDORA45", vivoProfile.KernelArgs, includeKickstart: true);
+            var sbLines = patchedSb.Split('\n');
+            var sbPrimaryLine = sbLines.FirstOrDefault(l => l.Contains("linux ") && !l.Contains("inst.rescue")) ?? "";
+            var sbRescueLine = sbLines.FirstOrDefault(l => l.Contains("inst.rescue")) ?? "";
             bool grubPatchSilverblueOk = !patchedSb.Contains('\r') &&
                 !patchedSb.Contains("Fedora-45-Silverblue-aarch64") &&
                 patchedSb.Contains("set default=\"0\"") &&
                 patchedSb.Contains("-l 'FEDORA45'") &&
-                patchedSb.Contains("LABEL=FEDORA45 clk_ignore_unused systemd.tpm2_wait=0 inst.ks=hd:LABEL=FEDORA45:/snapdragon-auto.ks quiet") &&
-                !patchedSb.Contains("inst.rescue inst.ks");
+                sbPrimaryLine.Contains("LABEL=FEDORA45 clk_ignore_unused pd_ignore_unused systemd.tpm2_wait=0 inst.ks=hd:LABEL=FEDORA45:/snapdragon-auto.ks") &&
+                !sbPrimaryLine.TrimEnd().EndsWith("quiet", StringComparison.Ordinal) &&
+                sbRescueLine.TrimEnd().EndsWith("quiet", StringComparison.Ordinal) &&
+                !sbRescueLine.Contains("inst.ks=");
 
             var patched8cx = QualcommUsbCreator.PatchGrubCfgForFat32(
                 sampleGrub, "FEDORA45", x13sProfile.KernelArgs, includeKickstart: false);
             bool grubPatch8cxOk = !patched8cx.Contains('\r') &&
+                patched8cx.Contains("pd_ignore_unused") &&
                 patched8cx.Contains("efi=noruntime arm64.nopauth") &&
                 !patched8cx.Contains("inst.ks=");
+
+            // 2c. Verify PE .dtbauto section counter
+            static byte[] BuildSyntheticPe(params string[] sectionNames)
+            {
+                const int peOff = 0x40;
+                const int optSize = 0x10;
+                int secOff = peOff + 24 + optSize;
+                var buf = new byte[secOff + (sectionNames.Length * 40)];
+                buf[0] = (byte)'M'; buf[1] = (byte)'Z';
+                BitConverter.GetBytes(peOff).CopyTo(buf, 0x3C);
+                buf[peOff] = (byte)'P'; buf[peOff + 1] = (byte)'E';
+                BitConverter.GetBytes((ushort)sectionNames.Length).CopyTo(buf, peOff + 6);
+                BitConverter.GetBytes((ushort)optSize).CopyTo(buf, peOff + 20);
+                for (int i = 0; i < sectionNames.Length; i++)
+                {
+                    var nameBytes = System.Text.Encoding.ASCII.GetBytes(sectionNames[i]);
+                    Array.Copy(nameBytes, 0, buf, secOff + (i * 40), Math.Min(8, nameBytes.Length));
+                }
+                return buf;
+            }
+
+            bool dtbAutoCheckOk =
+                QualcommUsbCreator.CountDtbAutoSections([1, 2, 3]) == -1 &&
+                QualcommUsbCreator.CountDtbAutoSections(BuildSyntheticPe(".text", ".sbat", ".data")) == 0 &&
+                QualcommUsbCreator.CountDtbAutoSections(BuildSyntheticPe(".text", ".dtbauto", ".dtbauto", ".linux")) == 2;
 
             // 3. Bundle export test
             var tempExport = Path.Combine(Path.GetTempPath(), "snapdragon-prep-selftest-" + Guid.NewGuid().ToString("N")[..8]);
@@ -176,7 +207,8 @@ public partial class App : Application
                 kickstartT14sOk = ksT14sOk,
                 kickstartX13sOk = ksX13sOk,
                 grubPatchSilverblueOk,
-                grubPatch8cxOk
+                grubPatch8cxOk,
+                dtbAutoCheckOk
             };
 
             var json = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
@@ -184,7 +216,7 @@ public partial class App : Application
             File.WriteAllText(Path.Combine(root, "selftest-result.json"), json);
 
             bool allOk = lfVerified && exportedCount >= 3 && ksVivoOk && ksT14sOk && ksX13sOk &&
-                         grubPatchSilverblueOk && grubPatch8cxOk &&
+                         grubPatchSilverblueOk && grubPatch8cxOk && dtbAutoCheckOk &&
                          SnapdragonCatalog.All.Count >= 22 && audit.DetectedDeviceId == "asus-vivobook-s15-qad";
             return allOk ? 0 : 1;
         }

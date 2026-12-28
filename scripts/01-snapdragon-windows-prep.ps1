@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Windows 11 pre-flight audit and preparation helper for dual-booting
     Fedora 45 (aarch64, Silverblue or Workstation) on Snapdragon Windows-on-ARM laptops.
@@ -23,7 +23,8 @@ param(
     [int]$ShrinkCGB = 0,
     [switch]$InstallMediaWriter,
     [int]$CreateQualcommUsbDisk = -1,
-    [string]$KernelArgs = "clk_ignore_unused systemd.tpm2_wait=0",
+    [string]$FixUsbDrive = "",
+    [string]$KernelArgs = "clk_ignore_unused pd_ignore_unused systemd.tpm2_wait=0",
     [string]$ExportBundle = "",
     [ValidateSet("yes", "no")][string]$EcMode = "yes",
     [ValidateSet("yes", "no")][string]$HowdyMode = "yes",
@@ -350,6 +351,11 @@ function Invoke-Export([string]$DestDir) {
     Write-Section "Export Linux Transfer Bundle -> $DestDir"
     New-Item -ItemType Directory -Force -Path $DestDir | Out-Null
 
+    # Copy universal router script (LF)
+    $srcRouter = Join-Path $ScriptDir "02-snapdragon-fedora-setup.sh"
+    $rContent = [IO.File]::ReadAllText($srcRouter).Replace("`r`n", "`n").Replace("`r", "`n")
+    [IO.File]::WriteAllText((Join-Path $DestDir "02-snapdragon-fedora-setup.sh"), $rContent, (New-Object Text.UTF8Encoding($false)))
+
     # Export customized 02a-vivobook-s15-silverblue-setup.sh with LF line endings
     $srcSetup = Join-Path $ScriptDir "02a-vivobook-s15-silverblue-setup.sh"
     $content = [IO.File]::ReadAllText($srcSetup).Replace("`r`n", "`n")
@@ -382,6 +388,166 @@ function Invoke-Export([string]$DestDir) {
     }
 
     Write-Host "Bundle exported successfully to $DestDir" -ForegroundColor Green
+}
+
+function Get-PeDtbAutoCount([string]$Path) {
+    if (-not (Test-Path $Path)) { return -1 }
+    $peBytes = [IO.File]::ReadAllBytes($Path)
+    if ($peBytes.Length -lt 0x40 -or $peBytes[0] -ne 0x4D -or $peBytes[1] -ne 0x5A) { return -1 }
+    $peOff = [BitConverter]::ToInt32($peBytes, 0x3C)
+    if ($peOff -lt 0 -or ($peOff + 24) -gt $peBytes.Length) { return -1 }
+    if ($peBytes[$peOff] -ne 0x50 -or $peBytes[$peOff + 1] -ne 0x45 -or $peBytes[$peOff + 2] -ne 0 -or $peBytes[$peOff + 3] -ne 0) { return -1 }
+    $numSec = [BitConverter]::ToUInt16($peBytes, $peOff + 6)
+    $optSize = [BitConverter]::ToUInt16($peBytes, $peOff + 20)
+    $secOff = $peOff + 24 + $optSize
+    if ($secOff -lt 0 -or ($secOff + ($numSec * 40)) -gt $peBytes.Length) { return -1 }
+    $count = 0
+    for ($i = 0; $i -lt $numSec; $i++) {
+        $o = $secOff + ($i * 40)
+        $name = [Text.Encoding]::ASCII.GetString($peBytes, $o, 8).TrimEnd([char]0)
+        if ($name -eq ".dtbauto") { $count++ }
+    }
+    return $count
+}
+
+function Invoke-EnsureDtbLoaderKernel([string]$UsbRoot) {
+    Write-Section "Verify / Swap Stubble kernel-uki-dtbloader"
+    $vmlinuzPath = Join-Path $UsbRoot "images\pxeboot\vmlinuz"
+    $initrdPath = Join-Path $UsbRoot "images\pxeboot\initrd.img"
+    $dtbCount = Get-PeDtbAutoCount $vmlinuzPath
+    if ($dtbCount -gt 0) {
+        Write-Host "[OK] vmlinuz already embeds Stubble .dtbauto sections ($dtbCount) — no swap needed." -ForegroundColor Green
+        return
+    }
+    if ($dtbCount -lt 0) {
+        throw "Failed to inspect PE headers of $vmlinuzPath (count=$dtbCount)."
+    }
+
+    Write-Warning "ISO shipped plain kernel-core vmlinuz (0 .dtbauto sections), which causes Snapdragon X laptops to black-screen and reboot."
+    $tarExe = Get-Command tar.exe -ErrorAction SilentlyContinue
+    if (-not $tarExe) { throw "Windows built-in tar.exe not found; cannot inspect initrd.img." }
+
+    $tarOut = & $tarExe.Source -tf $initrdPath 2>$null
+    $kMatch = $tarOut | ForEach-Object { [regex]::Match($_, 'lib/modules/([0-9]+\.[0-9]+\.[0-9]+-[^/\s]+\.fc(\d+)\.aarch64)') } | Where-Object { $_.Success } | Select-Object -First 1
+    if (-not $kMatch) { throw "Could not detect exact kernel version from $initrdPath." }
+    $kver = $kMatch.Groups[1].Value
+    $fcVer = $kMatch.Groups[2].Value
+    Write-Host "Detected kernel: $kver (Fedora $fcVer)" -ForegroundColor Green
+
+    $dtbCacheDir = Join-Path $IsoDir "dtbloader"
+    New-Item -ItemType Directory -Force -Path $dtbCacheDir | Out-Null
+    $rpmName = "kernel-uki-dtbloader-$kver.rpm"
+    $rpmPath = Join-Path $dtbCacheDir $rpmName
+
+    if (-not (Test-Path $rpmPath) -or (Get-Item $rpmPath).Length -lt 1048576) {
+        $mirrors = @(
+            "https://mirror.fcix.net/fedora/linux",
+            "https://ftp2.osuosl.org/pub/fedora/linux",
+            "https://mirror.web-ster.com/fedora",
+            "https://dtw-mirror.rackgenius.com/fedora/linux"
+        )
+        $relPaths = @(
+            "releases/$fcVer/Everything/aarch64/os/Packages/k/$rpmName",
+            "updates/$fcVer/Everything/aarch64/Packages/k/$rpmName",
+            "development/$fcVer/Everything/aarch64/os/Packages/k/$rpmName"
+        )
+        $ProgressPreference = "SilentlyContinue"
+        $gotRpm = $false
+        foreach ($rp in $relPaths) {
+            foreach ($m in $mirrors) {
+                $url = "$m/$rp"
+                try {
+                    Write-Host "Downloading $url ..."
+                    Invoke-WebRequest -Uri $url -OutFile $rpmPath -UseBasicParsing -TimeoutSec 120
+                    if ((Test-Path $rpmPath) -and (Get-Item $rpmPath).Length -ge 1048576) {
+                        $gotRpm = $true
+                        break
+                    }
+                } catch {
+                    if (Test-Path $rpmPath) { Remove-Item $rpmPath -Force -ErrorAction SilentlyContinue }
+                }
+            }
+            if ($gotRpm) { break }
+        }
+        if (-not $gotRpm) { throw "Failed to download $rpmName from Fedora mirrors." }
+    } else {
+        Write-Host "Reusing cached $rpmPath" -ForegroundColor Green
+    }
+
+    $extractDir = Join-Path $env:TEMP ("dtb-extract-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+    New-Item -ItemType Directory -Force -Path $extractDir | Out-Null
+    try {
+        & $tarExe.Source -xf $rpmPath -C $extractDir "*vmlinuz-dtbloader.efi"
+        if ($LASTEXITCODE -ne 0) {
+            $sevenZip = Get-Command 7z -ErrorAction SilentlyContinue
+            if (-not $sevenZip) { throw "tar.exe failed extracting $rpmName (exit $LASTEXITCODE) and 7z is unavailable." }
+            & $sevenZip.Source x $rpmPath "-o$extractDir" -y | Out-Null
+            $cpioFile = Get-ChildItem -Path $extractDir -Filter "*.cpio" -File | Select-Object -First 1
+            if (-not $cpioFile) { throw "No .cpio payload extracted from RPM via 7z." }
+            & $sevenZip.Source x $cpioFile.FullName "-o$extractDir\unpacked" -y -r "*vmlinuz-dtbloader.efi" | Out-Null
+        }
+        $efiFile = Get-ChildItem -Path $extractDir -Recurse -Filter "vmlinuz-dtbloader.efi" -File | Select-Object -First 1
+        if (-not $efiFile) { throw "vmlinuz-dtbloader.efi not found inside $rpmName." }
+        $newDtbCount = Get-PeDtbAutoCount $efiFile.FullName
+        if ($newDtbCount -le 0) { throw "Extracted vmlinuz-dtbloader.efi has $newDtbCount .dtbauto sections (expected > 0)." }
+
+        $bakPath = "$vmlinuzPath.stock-bak"
+        if (-not (Test-Path $bakPath)) {
+            Copy-Item -Path $vmlinuzPath -Destination $bakPath -Force
+        }
+        Copy-Item -Path $efiFile.FullName -Destination $vmlinuzPath -Force
+        Write-Host "[OK] Swapped in Fedora Stubble kernel-uki-dtbloader-$kver ($newDtbCount .dtbauto sections)." -ForegroundColor Green
+    } finally {
+        if (Test-Path $extractDir) { Remove-Item $extractDir -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+function Invoke-PatchUsbGrubCfg([string]$UsbRoot, [string]$Fat32Label = "FEDORA45") {
+    $grubPath = Join-Path $UsbRoot "EFI\BOOT\grub.cfg"
+    if (-not (Test-Path $grubPath)) { throw "Missing $grubPath" }
+    $cfg = [IO.File]::ReadAllText($grubPath).Replace("`r`n", "`n").Replace("`r", "`n")
+    $cfg = [regex]::Replace($cfg, "(-l\s+')Fedora[^']+'", "`${1}$Fat32Label'", "IgnoreCase")
+    $cfg = [regex]::Replace($cfg, '(LABEL=)Fedora[^\s''"]+', "`${1}$Fat32Label", "IgnoreCase")
+    $cfg = [regex]::Replace($cfg, 'set\s+default\s*=\s*"1"', 'set default="0"')
+    $tokens = @($KernelArgs -split '\s+' | Where-Object { $_ })
+    $lines = $cfg -split "`n"
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        $t = $lines[$i].TrimStart()
+        if ($t.StartsWith("linux ") -or $t.StartsWith("linuxefi ")) {
+            $line = $lines[$i]
+            $isRescue = $line -match 'inst\.rescue'
+            $isPrimary = (-not $isRescue) -and ($line -notmatch 'rd\.live\.check') -and ($line -notmatch 'nomodeset')
+            $add = @($tokens | Where-Object { -not $line.Contains($_) })
+            if ($isPrimary) {
+                $line = [regex]::Replace($line, '\s+quiet\s*$', '')
+                if ($add.Count -gt 0) { $line = $line.TrimEnd() + " " + ($add -join " ") }
+            } elseif ($add.Count -gt 0) {
+                $addStr = ($add -join " ")
+                if ($line -match '\s+quiet\s*$') { $line = [regex]::Replace($line, '\s+quiet\s*$', " $addStr quiet") }
+                else { $line = $line.TrimEnd() + " " + $addStr }
+            }
+            $lines[$i] = $line
+        }
+    }
+    [IO.File]::WriteAllText($grubPath, ($lines -join "`n"), (New-Object Text.UTF8Encoding($false)))
+    Write-Host "[OK] Patched $grubPath (label=$Fat32Label, verbose primary entry, LF-only)." -ForegroundColor Green
+}
+
+function Invoke-FixExistingUsb([string]$DriveInput) {
+    $letter = $DriveInput.Trim().TrimEnd('\', ':').ToUpperInvariant()
+    if ($letter.Length -ne 1 -or $letter -eq "C") {
+        throw "SAFETY ABORT: Invalid USB drive letter '$DriveInput'."
+    }
+    $vol = Get-Volume -DriveLetter $letter -ErrorAction Stop
+    if ($vol.DriveType -ne "Removable") {
+        throw "SAFETY ABORT: ${letter}: is DriveType=$($vol.DriveType), not Removable!"
+    }
+    $usbRoot = "${letter}:\"
+    $label = if ($vol.FileSystemLabel) { $vol.FileSystemLabel } else { "FEDORA45" }
+    Write-Section "Patch Existing USB Drive $usbRoot (Label: $label)"
+    Invoke-EnsureDtbLoaderKernel -UsbRoot $usbRoot
+    Invoke-PatchUsbGrubCfg -UsbRoot $usbRoot -Fat32Label $label
+    Write-VolumeCache -DriveLetter $letter -ErrorAction SilentlyContinue
 }
 
 function Invoke-QualcommUsbCreate([int]$DiskNumber) {
@@ -451,27 +617,11 @@ function Invoke-QualcommUsbCreate([int]$DiskNumber) {
         if ($mounted) { Dismount-DiskImage -ImagePath $isoPath -ErrorAction SilentlyContinue | Out-Null }
     }
 
-    $grubPath = Join-Path $usbRoot "EFI\BOOT\grub.cfg"
-    $cfg = [IO.File]::ReadAllText($grubPath).Replace("`r`n", "`n").Replace("`r", "`n")
-    $cfg = [regex]::Replace($cfg, "(-l\s+')Fedora[^']+'", "`${1}FEDORA45'", "IgnoreCase")
-    $cfg = [regex]::Replace($cfg, '(LABEL=)Fedora[^\s''"]+', "`${1}FEDORA45", "IgnoreCase")
-    $cfg = [regex]::Replace($cfg, 'set\s+default\s*=\s*"1"', 'set default="0"')
-    $tokens = @($KernelArgs -split '\s+' | Where-Object { $_ })
-    $lines = $cfg -split "`n"
-    for ($i = 0; $i -lt $lines.Count; $i++) {
-        $t = $lines[$i].TrimStart()
-        if ($t.StartsWith("linux ") -or $t.StartsWith("linuxefi ")) {
-            $add = @($tokens | Where-Object { -not $lines[$i].Contains($_) })
-            if ($add.Count -gt 0) {
-                $addStr = ($add -join " ")
-                if ($lines[$i] -match '\s+quiet\s*$') { $lines[$i] = [regex]::Replace($lines[$i], '\s+quiet\s*$', " $addStr quiet") }
-                else { $lines[$i] = $lines[$i].TrimEnd() + " " + $addStr }
-            }
-        }
-    }
-    [IO.File]::WriteAllText($grubPath, ($lines -join "`n"), (New-Object Text.UTF8Encoding($false)))
+    Invoke-EnsureDtbLoaderKernel -UsbRoot $usbRoot
+    Invoke-PatchUsbGrubCfg -UsbRoot $usbRoot -Fat32Label "FEDORA45"
 
     Invoke-Export -DestDir (Join-Path $usbRoot "snapdragon-setup")
+    Write-VolumeCache -DriveLetter $usbPart.DriveLetter -ErrorAction SilentlyContinue
     Write-Host "Qualcomm-compatible GPT + FAT32 USB ready at $usbRoot! Plug into a USB-A port to boot." -ForegroundColor Green
 }
 
@@ -482,6 +632,7 @@ if ($StageFirmware)      { Invoke-FirmwareStage; $didAction = $true }
 if ($DownloadBsp)        { Invoke-BspDownload; $didAction = $true }
 if ($ShrinkCGB -gt 0)    { Invoke-SafeShrink -ShrinkGB $ShrinkCGB; $didAction = $true }
 if ($CreateQualcommUsbDisk -ge 0) { Invoke-QualcommUsbCreate -DiskNumber $CreateQualcommUsbDisk; $didAction = $true }
+if ($FixUsbDrive)        { Invoke-FixExistingUsb -DriveInput $FixUsbDrive; $didAction = $true }
 if ($InstallMediaWriter) { Invoke-MediaWriter; $didAction = $true }
 if ($ExportBundle)       { Invoke-Export -DestDir $ExportBundle; $didAction = $true }
 

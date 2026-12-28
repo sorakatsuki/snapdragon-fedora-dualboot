@@ -357,7 +357,7 @@
                             <TextBlock Text="QUALCOMM SNAPDRAGON UEFI BOOTABLE USB CREATOR (RECOMMENDED)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,8"/>
                             <Border Style="{StaticResource InfoCallout}" Margin="0,0,0,10">
                                 <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource TextPrimary}"
-                                           Text="Raw ISO writes (Fedora Media Writer / dd) often produce MBR/FAT16 offset-0 media that Qualcomm Snapdragon UEFI refuses to boot. This creator formats the USB as GPT + FAT32 (label FEDORA45), extracts the ISO natively, auto-patches EFI\BOOT\grub.cfg with your device kernel args, and copies snapdragon-setup\ onto the stick."/>
+                                           Text="Raw ISO writes (Fedora Media Writer / dd) often produce MBR/FAT16 offset-0 media that Qualcomm Snapdragon UEFI refuses to boot. This creator formats the USB as GPT + FAT32 (label FEDORA45), extracts the ISO natively, automatically checks images\pxeboot\vmlinuz for Stubble .dtbauto sections (swapping in the matching official Fedora kernel-uki-dtbloader if an ISO such as Silverblue 45 ships plain kernel-core vmlinuz), patches EFI\BOOT\grub.cfg with your device kernel args, and copies snapdragon-setup\ onto the stick."/>
                             </Border>
 
                             <TextBlock Text="Target USB Flash Drive (Disk 0 internal drive is blocked for safety):" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
