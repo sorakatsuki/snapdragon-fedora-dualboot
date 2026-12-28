@@ -354,8 +354,36 @@
 
                     <Border Style="{StaticResource CardBorder}">
                         <StackPanel>
+                            <TextBlock Text="QUALCOMM SNAPDRAGON UEFI BOOTABLE USB CREATOR (RECOMMENDED)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,8"/>
+                            <Border Style="{StaticResource InfoCallout}" Margin="0,0,0,10">
+                                <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource TextPrimary}"
+                                           Text="Raw ISO writes (Fedora Media Writer / dd) often produce MBR/FAT16 offset-0 media that Qualcomm Snapdragon UEFI refuses to boot. This creator formats the USB as GPT + FAT32 (label FEDORA45), extracts the ISO natively, auto-patches EFI\BOOT\grub.cfg with your device kernel args, and copies snapdragon-setup\ onto the stick."/>
+                            </Border>
+
+                            <TextBlock Text="Target USB Flash Drive (Disk 0 internal drive is blocked for safety):" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
                             <DockPanel Margin="0,0,0,8">
-                                <TextBlock Text="OMARCHY-STYLE CUSTOM AUTO-BOOT ISO (WSL2 + MKKSISO)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                                <Button DockPanel.Dock="Right" Content="Refresh USBs" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Padding="12,6" Click="BtnRefreshUsbs_Click"/>
+                                <ComboBox x:Name="CmbUsbTarget" DisplayMemberPath="DisplayText" FontSize="13" Padding="8,6"/>
+                            </DockPanel>
+
+                            <CheckBox x:Name="ChkUsbIncludeKs" IsChecked="False" Margin="0,0,0,8"
+                                      Content="Include Omarchy Kickstart (snapdragon-auto.ks) on USB root — enables unattended install directly without WSL2!"/>
+
+                            <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource WarnBrush}" Margin="0,0,0,10"
+                                       Text="Boot tip: Plug the USB stick into a USB-A port (not USB-C) on Snapdragon X laptops to avoid the early-boot USB-C disconnect bug."/>
+
+                            <WrapPanel>
+                                <Button x:Name="BtnCreateQualcommUsb" Content="Create Qualcomm GPT + FAT32 Bootable USB"
+                                        Style="{StaticResource WarnActionButton}" Margin="0,0,10,6" Click="BtnCreateQualcommUsb_Click"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="TxtQualcommUsbStatus" Text="" FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardBorder}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <TextBlock Text="OPTIONAL: FULL VIVOBOOK OCI PRE-BAKE / CUSTOM AUTO-ISO (WSL2 + MKKSISO)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="TxtWslStatus" Text="Checking WSL2..." FontSize="12" Foreground="{StaticResource TextSecondary}" HorizontalAlignment="Right"/>
                             </DockPanel>
                             <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"
@@ -369,7 +397,7 @@
                                         Margin="0,0,10,6" Click="BtnBuildAutoIso_Click"/>
                                 <Button x:Name="BtnCancelAutoIso" Content="Cancel Build" Style="{StaticResource SecondaryButton}"
                                         Margin="0,0,10,6" IsEnabled="False" Click="BtnCancelAutoIso_Click"/>
-                                <Button x:Name="BtnMediaWriter" Content="Install / Launch Fedora Media Writer"
+                                <Button x:Name="BtnMediaWriter" Content="Fedora Media Writer (Fallback)"
                                         Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" Click="BtnMediaWriter_Click"/>
                             </WrapPanel>
                             <TextBlock x:Name="TxtAutoIsoStatus" Text="" FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,6,0,0" TextWrapping="Wrap"/>

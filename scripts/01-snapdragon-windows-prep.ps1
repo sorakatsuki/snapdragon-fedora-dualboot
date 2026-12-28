@@ -22,6 +22,8 @@ param(
     [switch]$DownloadBsp,
     [int]$ShrinkCGB = 0,
     [switch]$InstallMediaWriter,
+    [int]$CreateQualcommUsbDisk = -1,
+    [string]$KernelArgs = "clk_ignore_unused systemd.tpm2_wait=0",
     [string]$ExportBundle = "",
     [ValidateSet("yes", "no")][string]$EcMode = "yes",
     [ValidateSet("yes", "no")][string]$HowdyMode = "yes",
@@ -382,12 +384,104 @@ function Invoke-Export([string]$DestDir) {
     Write-Host "Bundle exported successfully to $DestDir" -ForegroundColor Green
 }
 
+function Invoke-QualcommUsbCreate([int]$DiskNumber) {
+    Write-Section "Create Qualcomm-Compatible GPT + FAT32 Bootable USB (Disk $DiskNumber)"
+    if (-not (Test-IsAdmin)) {
+        throw "Creating a bootable USB requires Administrator privileges. Re-run PowerShell as Administrator."
+    }
+    if ($DiskNumber -le 0) {
+        throw "SAFETY ABORT: Refusing to modify Disk $DiskNumber (internal OS drive)."
+    }
+
+    $disk = Get-Disk -Number $DiskNumber
+    if ($disk.BusType -ne "USB") {
+        throw "SAFETY ABORT: Disk $DiskNumber ($($disk.FriendlyName), BusType=$($disk.BusType)) is NOT a USB drive!"
+    }
+
+    $isoPath = Join-Path $IsoDir $FallbackIsoName
+    if (-not (Test-Path $isoPath)) {
+        throw "ISO not found at $isoPath. Run with -DownloadIso first."
+    }
+
+    $sizeMB = [math]::Floor($disk.Size / 1MB)
+    Write-Host "ALL DATA on Disk $DiskNumber ($($disk.FriendlyName), $sizeMB MB) will be ERASED!" -ForegroundColor Yellow
+    Write-Host "It will be formatted as GPT + FAT32 (label FEDORA45) with patched EFI\BOOT\grub.cfg." -ForegroundColor Yellow
+    $confirm = Read-Host "Type YES to proceed"
+    if ($confirm -cne "YES") {
+        Write-Host "Aborted. No USB changes made."
+        return
+    }
+
+    $partLine = if ($sizeMB -gt 16600) { "create partition primary size=16384" } else { "create partition primary" }
+    $dpScript = @(
+        "select disk $DiskNumber",
+        "clean",
+        "convert gpt",
+        $partLine,
+        "format fs=fat32 quick label=FEDORA45",
+        "assign",
+        "exit"
+    ) -join "`r`n"
+    $dpScript | diskpart
+    if ($LASTEXITCODE -ne 0) { throw "diskpart failed with exit code $LASTEXITCODE" }
+
+    Start-Sleep -Seconds 2
+    $usbPart = Get-Partition -DiskNumber $DiskNumber | Where-Object { $_.Type -ne "Reserved" } | Sort-Object Size -Descending | Select-Object -First 1
+    if (-not $usbPart.DriveLetter) {
+        $usbPart | Add-PartitionAccessPath -AssignDriveLetter
+        Start-Sleep -Seconds 1
+        $usbPart = Get-Partition -DiskNumber $DiskNumber | Where-Object { $_.Type -ne "Reserved" } | Sort-Object Size -Descending | Select-Object -First 1
+    }
+    $usbRoot = "$($usbPart.DriveLetter):\"
+    Write-Host "USB mounted at $usbRoot" -ForegroundColor Green
+
+    $mounted = $false
+    try {
+        $img = Mount-DiskImage -ImagePath $isoPath -PassThru
+        $mounted = $true
+        Start-Sleep -Seconds 1
+        $isoVol = $img | Get-Volume | Select-Object -First 1
+        & robocopy "$($isoVol.DriveLetter):\" $usbRoot /E /NFL /NDL /NJH /NP /R:2 /W:1
+        if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
+    } catch {
+        Write-Warning "Mount-DiskImage/robocopy failed ($($_.Exception.Message)); falling back to 7z..."
+        & 7z x $isoPath "-o$usbRoot" -y
+        if ($LASTEXITCODE -ne 0) { throw "7z failed with exit code $LASTEXITCODE" }
+    } finally {
+        if ($mounted) { Dismount-DiskImage -ImagePath $isoPath -ErrorAction SilentlyContinue | Out-Null }
+    }
+
+    $grubPath = Join-Path $usbRoot "EFI\BOOT\grub.cfg"
+    $cfg = [IO.File]::ReadAllText($grubPath).Replace("`r`n", "`n").Replace("`r", "`n")
+    $cfg = [regex]::Replace($cfg, "(-l\s+')Fedora[^']+'", "`${1}FEDORA45'", "IgnoreCase")
+    $cfg = [regex]::Replace($cfg, '(LABEL=)Fedora[^\s''"]+', "`${1}FEDORA45", "IgnoreCase")
+    $cfg = [regex]::Replace($cfg, 'set\s+default\s*=\s*"1"', 'set default="0"')
+    $tokens = @($KernelArgs -split '\s+' | Where-Object { $_ })
+    $lines = $cfg -split "`n"
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        $t = $lines[$i].TrimStart()
+        if ($t.StartsWith("linux ") -or $t.StartsWith("linuxefi ")) {
+            $add = @($tokens | Where-Object { -not $lines[$i].Contains($_) })
+            if ($add.Count -gt 0) {
+                $addStr = ($add -join " ")
+                if ($lines[$i] -match '\s+quiet\s*$') { $lines[$i] = [regex]::Replace($lines[$i], '\s+quiet\s*$', " $addStr quiet") }
+                else { $lines[$i] = $lines[$i].TrimEnd() + " " + $addStr }
+            }
+        }
+    }
+    [IO.File]::WriteAllText($grubPath, ($lines -join "`n"), (New-Object Text.UTF8Encoding($false)))
+
+    Invoke-Export -DestDir (Join-Path $usbRoot "snapdragon-setup")
+    Write-Host "Qualcomm-compatible GPT + FAT32 USB ready at $usbRoot! Plug into a USB-A port to boot." -ForegroundColor Green
+}
+
 # Main dispatch
 $didAction = $false
 if ($DownloadIso)        { Invoke-IsoDownload; $didAction = $true }
 if ($StageFirmware)      { Invoke-FirmwareStage; $didAction = $true }
 if ($DownloadBsp)        { Invoke-BspDownload; $didAction = $true }
 if ($ShrinkCGB -gt 0)    { Invoke-SafeShrink -ShrinkGB $ShrinkCGB; $didAction = $true }
+if ($CreateQualcommUsbDisk -ge 0) { Invoke-QualcommUsbCreate -DiskNumber $CreateQualcommUsbDisk; $didAction = $true }
 if ($InstallMediaWriter) { Invoke-MediaWriter; $didAction = $true }
 if ($ExportBundle)       { Invoke-Export -DestDir $ExportBundle; $didAction = $true }
 

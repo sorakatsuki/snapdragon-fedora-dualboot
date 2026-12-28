@@ -8,8 +8,9 @@ When using the **Custom Auto-Boot ISO** built inside `SnapdragonFedoraPrep.exe` 
 - [ ] **Unallocated space** created on Disk 0:
   - **Minimum:** `80 GB` (Tier 1 / Workstation / pre-baked OCI)
   - **Recommended:** `120–150 GB` (full local `kernel-vivobook` + Silverblue `bootc` image build on `S5507QAD`)
-- [ ] **ISO flashed to USB** with **Fedora Media Writer** (pick `iso\Fedora-45-<device>-Auto.iso` for Omarchy-style automation, or the official Fedora 45 ISO for manual install).
-- [ ] *(If pre-baked Vivobook OCI > 3.8 GB)*: Copy `iso\oemdrv-payload\vivobook\` onto an exFAT/ext4 USB partition labeled **`OEMDRV`**.
+- [ ] **Qualcomm-compatible GPT + FAT32 USB created** using the built-in **"Create Qualcomm GPT + FAT32 Bootable USB"** button in `SnapdragonFedoraPrep.exe` (Step 4) — *or* `-CreateQualcommUsbDisk <N>` in `scripts\01-snapdragon-windows-prep.ps1`.
+  - *Why not Fedora Media Writer / `dd`?* Raw-written ISO9660 images show up as MBR/FAT16 offset-0 media that Qualcomm Snapdragon UEFI refuses to boot. GPT + FAT32 (`FEDORA45`) with patched `EFI\BOOT\grub.cfg` boots natively!
+- [ ] *(Optional — if pre-baked Vivobook OCI > 3.8 GB)*: Copy `iso\oemdrv-payload\vivobook\` onto an exFAT/ext4 USB partition labeled **`OEMDRV`**.
 
 ---
 
@@ -20,9 +21,10 @@ When using the **Custom Auto-Boot ISO** built inside `SnapdragonFedoraPrep.exe` 
 ---
 
 ## 2. Boot the Fedora 45 `aarch64` USB
-- Open the Boot Menu (`ESC` ASUS, `F12` Lenovo/Dell/Acer, `F9` HP, `F10` Samsung, `Vol Down + Power` Surface) and choose your USB stick.
-- **Custom Auto-Boot ISO:** Just press **Enter** — Kickstart & device kernel args are already baked in!
-- **Stock Fedora ISO only:** Highlight top entry, press **`e`**, append your device kernel args to the `linux` line, and press **`Ctrl+X`**:
+- **Plug the USB drive into a USB-A port (not USB-C)** to avoid the early-boot Snapdragon X USB-C disconnect bug (`rhbz#2524935`).
+- Open the Boot Menu (`ESC` ASUS, `F12` Lenovo/Dell/Acer, `F9` HP, `F10` Samsung, `Vol Down + Power` Surface) and choose **`UEFI: <your USB drive>`**.
+- **GPT + FAT32 USB / Custom Auto-ISO:** Just press **Enter** on **`Install Fedora 45`** — device kernel args (and optional Kickstart) are already baked in! *(Expect a ~30 s black screen while the display driver initializes.)*
+- **Stock raw ISO only:** Highlight top entry, press **`e`**, append your device kernel args to the `linux` line, and press **`Ctrl+X`**:
   - Snapdragon X Elite / X Plus: `clk_ignore_unused systemd.tpm2_wait=0`
   - Snapdragon 8cx Gen 3 (`SC8280XP`): `clk_ignore_unused systemd.tpm2_wait=0 efi=noruntime arm64.nopauth`
   - *(A ~30 s black screen during boot is normal.)*

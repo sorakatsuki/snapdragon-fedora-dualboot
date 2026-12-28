@@ -122,6 +122,9 @@ public partial class MainWindow : Window
 
         UsbList.ItemsSource = _audit.UsbDrives;
         TxtNoUsb.Visibility = _audit.UsbDrives.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        CmbUsbTarget.ItemsSource = _audit.UsbDrives;
+        if (_audit.UsbDrives.Count > 0 && CmbUsbTarget.SelectedItem == null)
+            CmbUsbTarget.SelectedIndex = 0;
 
         // Auto-select detected Snapdragon profile
         var detected = SnapdragonCatalog.FindById(_audit.DetectedDeviceId);
@@ -619,6 +622,64 @@ public partial class MainWindow : Window
         BtnMediaWriter.IsEnabled = false;
         try { await PrepOperations.InstallOrLaunchMediaWriterAsync(Log); }
         finally { BtnMediaWriter.IsEnabled = true; }
+    }
+
+    private async void BtnRefreshUsbs_Click(object sender, RoutedEventArgs e) => await RefreshAuditAsync();
+
+    private async void BtnCreateQualcommUsb_Click(object sender, RoutedEventArgs e)
+    {
+        if (CmbUsbTarget.SelectedItem is not UsbDriveInfo usb)
+        {
+            MessageBox.Show("Plug in a USB flash drive (8 GB+) and click 'Refresh USBs' first.", "No USB Selected", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var isoPath = GetIsoPath();
+        if (!File.Exists(isoPath))
+        {
+            MessageBox.Show($"Base Fedora 45 ISO not found:\n{isoPath}\n\nDownload it above first.", "ISO Missing", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        bool includeKs = ChkUsbIncludeKs.IsChecked == true;
+        var cfg = CurrentAutoConfig();
+        if (includeKs && string.IsNullOrEmpty(cfg.Password))
+        {
+            MessageBox.Show("Set a Login / sudo Password in Step 3 (Auto-Install Config) before including Kickstart on the USB stick.", "Password Required", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var confirm = MessageBox.Show(
+            $"ALL DATA on the following USB drive will be ERASED:\n\n" +
+            $"  Disk #{usb.Index}: {usb.Model} ({usb.SizeGB:F1} GB)\n\n" +
+            $"It will be formatted as GPT + FAT32 (label FEDORA45), populated with:\n" +
+            $"• {Path.GetFileName(isoPath)}\n" +
+            $"• Patched EFI\\BOOT\\grub.cfg ({_selectedDevice.KernelArgs})\n" +
+            $"• snapdragon-setup\\ Linux scripts" +
+            (includeKs ? "\n• snapdragon-auto.ks (Omarchy Kickstart auto-install)" : "") +
+            "\n\nProceed?",
+            "Confirm Erase & Create Qualcomm Bootable USB",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (confirm != MessageBoxResult.Yes) return;
+
+        ExpanderLog.IsExpanded = true;
+        BtnCreateQualcommUsb.IsEnabled = false;
+        TxtQualcommUsbStatus.Text = $"Creating GPT + FAT32 bootable USB on Disk #{usb.Index} (approve UAC prompt)...";
+        try
+        {
+            var (ok, msg) = await QualcommUsbCreator.CreateBootableUsbAsync(
+                usb.Index, isoPath, _projectRoot, _selectedDevice, cfg, CurrentOptions(), includeKs, Log);
+            TxtQualcommUsbStatus.Text = msg;
+            TxtQualcommUsbStatus.Foreground = GetStatusBrush(ok);
+            MessageBox.Show(msg, ok ? "Bootable USB Ready" : "USB Creation Failed", MessageBoxButton.OK,
+                ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        finally
+        {
+            BtnCreateQualcommUsb.IsEnabled = true;
+        }
     }
 
     private void BtnStageDriverStore_Click(object sender, RoutedEventArgs e)

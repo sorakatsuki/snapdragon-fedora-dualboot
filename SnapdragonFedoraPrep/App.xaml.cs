@@ -104,6 +104,32 @@ public partial class App : Application
                             ksX13s.Contains("efi=noruntime arm64.nopauth") &&
                             ksX13s.Contains(testCrypt);
 
+            // 2b. Verify Qualcomm GPT + FAT32 grub.cfg patching
+            const string sampleGrub =
+                "set default=\"1\"\n" +
+                "search --no-floppy --set=root -l 'Fedora-45-Silverblue-aarch64'\n" +
+                "menuentry 'Install Fedora 45' {\n" +
+                "\tlinux /images/pxeboot/vmlinuz inst.stage2=hd:LABEL=Fedora-45-Silverblue-aarch64 quiet\n" +
+                "}\n" +
+                "menuentry 'Rescue' {\n" +
+                "\tlinux /images/pxeboot/vmlinuz inst.stage2=hd:LABEL=Fedora-45-Silverblue-aarch64 inst.rescue quiet\n" +
+                "}\n";
+
+            var patchedSb = QualcommUsbCreator.PatchGrubCfgForFat32(
+                sampleGrub, "FEDORA45", vivoProfile.KernelArgs, includeKickstart: true);
+            bool grubPatchSilverblueOk = !patchedSb.Contains('\r') &&
+                !patchedSb.Contains("Fedora-45-Silverblue-aarch64") &&
+                patchedSb.Contains("set default=\"0\"") &&
+                patchedSb.Contains("-l 'FEDORA45'") &&
+                patchedSb.Contains("LABEL=FEDORA45 clk_ignore_unused systemd.tpm2_wait=0 inst.ks=hd:LABEL=FEDORA45:/snapdragon-auto.ks quiet") &&
+                !patchedSb.Contains("inst.rescue inst.ks");
+
+            var patched8cx = QualcommUsbCreator.PatchGrubCfgForFat32(
+                sampleGrub, "FEDORA45", x13sProfile.KernelArgs, includeKickstart: false);
+            bool grubPatch8cxOk = !patched8cx.Contains('\r') &&
+                patched8cx.Contains("efi=noruntime arm64.nopauth") &&
+                !patched8cx.Contains("inst.ks=");
+
             // 3. Bundle export test
             var tempExport = Path.Combine(Path.GetTempPath(), "snapdragon-prep-selftest-" + Guid.NewGuid().ToString("N")[..8]);
             int exportedCount = 0;
@@ -148,7 +174,9 @@ public partial class App : Application
                 sha512CryptTestVector = testCrypt,
                 kickstartVivobookOk = ksVivoOk,
                 kickstartT14sOk = ksT14sOk,
-                kickstartX13sOk = ksX13sOk
+                kickstartX13sOk = ksX13sOk,
+                grubPatchSilverblueOk,
+                grubPatch8cxOk
             };
 
             var json = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
@@ -156,6 +184,7 @@ public partial class App : Application
             File.WriteAllText(Path.Combine(root, "selftest-result.json"), json);
 
             bool allOk = lfVerified && exportedCount >= 3 && ksVivoOk && ksT14sOk && ksX13sOk &&
+                         grubPatchSilverblueOk && grubPatch8cxOk &&
                          SnapdragonCatalog.All.Count >= 22 && audit.DetectedDeviceId == "asus-vivobook-s15-qad";
             return allOk ? 0 : 1;
         }
